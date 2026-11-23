@@ -113,14 +113,24 @@ class AppStore {
         this.emit('language:changed', lang);
     }
 
-    toggleVisitado(poiId) {
+    get carimbosVisitados() {
+        return this.state.visitados;
+    }
+
+    toggleVisitado(poiId, forcarEstado = null) {
         const idNum = parseInt(poiId, 10);
         const idx = this.state.visitados.indexOf(idNum);
 
-        if (idx > -1) {
-            this.state.visitados.splice(idx, 1);
+        if (forcarEstado === true) {
+            if (idx === -1) this.state.visitados.push(idNum);
+        } else if (forcarEstado === false) {
+            if (idx > -1) this.state.visitados.splice(idx, 1);
         } else {
-            this.state.visitados.push(idNum);
+            if (idx > -1) {
+                this.state.visitados.splice(idx, 1);
+            } else {
+                this.state.visitados.push(idNum);
+            }
         }
 
         try {
@@ -129,8 +139,14 @@ class AppStore {
             console.warn('Erro ao salvar no passaporte:', e);
         }
 
+        const visitado = this.state.visitados.includes(idNum);
         this.emit('passport:updated', this.state.visitados);
-        return this.state.visitados.includes(idNum);
+
+        if (typeof syncManager !== 'undefined' && syncManager.isAutenticado()) {
+            syncManager.sincronizarCarimboIndividual(idNum, visitado);
+        }
+
+        return visitado;
     }
 
     isVisitado(poiId) {

@@ -1,147 +1,238 @@
-/* Estilos Globais e Tipografia */
-body, html { 
-    margin: 0; 
-    padding: 0; 
-    height: 100%; 
-    width: 100%; 
-    font-family: 'Inter', sans-serif; 
-    overflow: hidden; 
-    background-color: #f8fafc; 
+/* Design Tokens — Recife: Museu a Céu Aberto (Warm Light Archival System) */
+:root {
+    --bg-page: #f7f4ee;
+    --bg-card: #fdfbf7;
+    --bg-raised: #efe9df;
+    --bg-hover: #e6dfd3;
+    --ink-primary: #1f1b16;
+    --ink-secondary: #5e554a;
+    --ink-muted: #7b7266;
+    --hairline: rgba(31, 27, 22, 0.09);
+    --hairline-strong: rgba(31, 27, 22, 0.2);
+    --accent: #881337;
+    --accent-hover: #6f0f2d;
+    --accent-soft: #f5e8ec;
+    --semantic-pos: #2f6f4e;
+    --semantic-neg: #a62b2b;
+    --shadow-sm: 0 1px 2px rgba(31, 27, 22, 0.05);
+    --shadow-float: 0 8px 24px rgba(31, 27, 22, 0.08);
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Base & Tipografia */
+body, html {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    background-color: var(--bg-page);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
 }
 
-.font-serif { 
-    font-family: 'Playfair Display', Georgia, serif; 
-} 
+.font-serif {
+    font-family: 'Newsreader', Georgia, serif;
+}
 
-#map { 
-    width: 100%; 
-    height: 100vh; 
-    z-index: 1; 
+.font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Ícones lineares consistentes (Material Symbols Outlined) */
+.material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+    line-height: 1;
+    user-select: none;
+}
+
+/* Foco acessível para navegação por teclado */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Mapa */
+#map {
+    width: 100%;
+    height: 100vh;
+    z-index: 1;
+    background-color: var(--bg-page);
 }
 
 #map.map-high-contrast .leaflet-tile-pane {
-    filter: grayscale(1) contrast(1.45);
+    filter: grayscale(1) contrast(1.4);
 }
 
-/* Marcadores Personalizados no Mapa */
-.custom-marker { 
-    background-color: #881337; 
-    border: 2px solid #ffffff; 
-    border-radius: 50%; 
-    box-shadow: 0 3px 6px rgba(0,0,0,0.35); 
-    transition: transform 0.15s ease; 
-}
-.custom-marker:hover { 
-    transform: scale(1.15); 
+/* Marcadores Personalizados no Mapa (Carmim de Carimbo) */
+.custom-marker {
+    background-color: var(--accent);
+    border: 2px solid var(--bg-card);
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(31, 27, 22, 0.28);
+    transition: transform 160ms var(--ease-editorial);
 }
 
-.marker-number { 
-    background-color: #881337; 
-    color: white; 
-    border: 2.5px solid white; 
-    border-radius: 50%; 
-    box-shadow: 0 4px 10px rgba(0,0,0,0.4); 
-    display: flex; 
-    align-items: center; 
-    justify-content: center; 
-    font-weight: 700; 
-    font-size: 13px; 
-    font-family: 'Inter', sans-serif; 
+.custom-marker:hover {
+    transform: scale(1.12);
 }
 
-/* Painel de Detalhes (Bottom Sheet) */
-#bottom-sheet { 
-    position: absolute; 
-    bottom: -100%; 
-    left: 0; 
-    width: 100%; 
-    height: 75vh; 
-    max-height: 85vh; 
-    background: #ffffff; 
-    border-radius: 20px 20px 0 0; 
-    box-shadow: 0 -10px 30px rgba(0,0,0,0.15); 
-    transition: bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1); 
-    z-index: 2000; 
-    display: flex; 
-    flex-direction: column; 
+.marker-number {
+    background-color: var(--accent);
+    color: #fdfbf7;
+    border: 2px solid var(--bg-card);
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(31, 27, 22, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 500;
+    font-size: 12px;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
 }
 
-#bottom-sheet.open { 
-    bottom: 0; 
+/* Menu Lateral (Animação via transform, sem animar layout) */
+#side-menu {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 320px;
+    max-width: 88vw;
+    height: 100%;
+    background-color: var(--bg-card);
+    border-left: 1px solid var(--hairline);
+    box-shadow: var(--shadow-float);
+    transform: translateX(100%);
+    transition: transform 320ms var(--ease-editorial);
+    z-index: 3000;
+    will-change: transform;
 }
 
-/* Ocultar barra de rolagem mantendo a navegação por toque */
-.hide-scroll::-webkit-scrollbar { 
-    display: none; 
-}
-.hide-scroll { 
-    -ms-overflow-style: none; 
-    scrollbar-width: none; 
+#side-menu.is-open {
+    transform: translateX(0);
 }
 
-/* Controles Leaflet */
-.leaflet-bottom.leaflet-right { 
-    bottom: 85px; 
-    right: 12px; 
-    z-index: 999; 
-} 
+/* Painel de Detalhes do Monumento (Bottom Sheet / Ficha de Campo) */
+#bottom-sheet {
+    position: fixed;
+    bottom: 0;
+    left: 24px;
+    width: 440px;
+    max-width: calc(100% - 48px);
+    height: 76vh;
+    max-height: 84vh;
+    background-color: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-bottom: none;
+    border-radius: 16px 16px 0 0;
+    box-shadow: var(--shadow-float);
+    transform: translateY(104%);
+    transition: transform 360ms var(--ease-editorial);
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    will-change: transform;
+}
+
+#bottom-sheet.open {
+    transform: translateY(0);
+}
+
+/* Ocultar barra de rolagem mantendo navegação por toque */
+.hide-scroll::-webkit-scrollbar {
+    display: none;
+}
+.hide-scroll {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Controles Leaflet em Papel Quente */
+.leaflet-bottom.leaflet-right {
+    bottom: 84px;
+    right: 16px;
+    z-index: 999;
+}
+
+.leaflet-bar {
+    border: 1px solid var(--hairline) !important;
+    border-radius: 8px !important;
+    box-shadow: var(--shadow-sm) !important;
+    overflow: hidden;
+}
+
+.leaflet-bar a {
+    background-color: var(--bg-card) !important;
+    color: var(--ink-primary) !important;
+    border-bottom: 1px solid var(--hairline) !important;
+    width: 36px !important;
+    height: 36px !important;
+    line-height: 36px !important;
+}
+
+.leaflet-bar a:hover {
+    background-color: var(--bg-raised) !important;
+}
+
 .leaflet-control-attribution {
-    font-size: 8.5px !important;
-    background: rgba(255, 255, 255, 0.8) !important;
-    backdrop-filter: blur(4px);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace !important;
+    font-size: 11px !important;
+    background: rgba(253, 251, 247, 0.9) !important;
     border-radius: 6px;
-    padding: 2px 6px !important;
-    color: #64748b;
-    border: 1px solid rgba(226, 232, 240, 0.8);
+    padding: 2px 8px !important;
+    color: var(--ink-muted);
+    border: 1px solid var(--hairline);
 }
+
 .leaflet-control-attribution a {
-    color: #334155;
+    color: var(--ink-secondary);
     text-decoration: none;
 }
+
 .leaflet-control-attribution a:hover {
     text-decoration: underline;
 }
 
-/* Melhorias para toque em dispositivos móveis */
+/* Adaptações Mobile */
 @media (max-width: 768px) {
-    header > div:first-child span {
+    #bottom-sheet {
+        left: 0;
+        width: 100%;
+        max-width: 100%;
+        border-left: none;
+        border-right: none;
+    }
+
+    header .header-subtitle {
         display: none;
     }
-    header h1 {
-        font-size: 1rem;
-    }
-    #navbar-language .navbar-lang {
-        min-width: 36px;
-        min-height: 36px;
-        padding-left: 0.35rem;
-        padding-right: 0.35rem;
-    }
-    #btn-auth-user {
-        min-width: 44px;
-        justify-content: center;
-        padding-left: 0.4rem;
-        padding-right: 0.4rem;
-    }
-    button, .btn-cat, .btn-tag {
-        min-height: 44px;
-        min-width: 44px;
-    }
-    
-    .marker-number, .custom-marker {
-        transform-origin: center;
+
+    .leaflet-bottom.leaflet-right {
+        bottom: 76px;
+        right: 12px;
     }
 }
 
-/* Estilos para o Carrossel de Imagens */
+/* Carrossel de Fotografias Históricas */
 .carousel-container {
     position: relative;
     width: 100%;
-    height: 230px;
-    border-radius: 0.75rem;
+    height: 224px;
+    border-radius: 12px;
     overflow: hidden;
-    margin-bottom: 1.25rem;
-    background-color: #f1f5f9;
+    background-color: var(--bg-raised);
+    border: 1px solid var(--hairline);
 }
 
 .carousel-slide {
@@ -150,7 +241,7 @@ body, html {
     background-size: cover;
     background-position: center;
     display: none;
-    animation: fadeIn 0.25s ease-in-out;
+    animation: fadeIn 200ms var(--ease-editorial);
 }
 
 .carousel-slide.active {
@@ -161,92 +252,88 @@ body, html {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    background: rgba(15, 23, 42, 0.6);
-    backdrop-filter: blur(4px);
-    color: white;
-    border: none;
-    padding: 8px 12px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(31, 27, 22, 0.68);
+    color: #fdfbf7;
+    border: 1px solid rgba(253, 251, 247, 0.16);
     cursor: pointer;
-    border-radius: 50%;
-    font-size: 16px;
+    border-radius: 8px;
+    font-size: 14px;
     z-index: 10;
-    transition: background 0.2s, transform 0.1s;
+    transition: background-color 140ms var(--ease-editorial), transform 120ms var(--ease-editorial);
 }
 
-.carousel-btn.prev { left: 10px; }
-.carousel-btn.next { right: 10px; }
-.carousel-btn:hover { background: rgba(15, 23, 42, 0.85); }
-.carousel-btn:active { transform: translateY(-50%) scale(0.92); }
+.carousel-btn.prev { left: 12px; }
+.carousel-btn.next { right: 12px; }
+.carousel-btn:hover { background: rgba(31, 27, 22, 0.88); }
+.carousel-btn:active { transform: translateY(-50%) scale(0.97); }
 
 .carousel-indicators {
     position: absolute;
-    bottom: 10px;
+    bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     gap: 6px;
     z-index: 11;
-    background: rgba(15, 23, 42, 0.35);
-    backdrop-filter: blur(4px);
+    background: rgba(31, 27, 22, 0.56);
     padding: 4px 8px;
-    border-radius: 9999px;
+    border-radius: 6px;
 }
 
 .dot {
-    width: 7px;
-    height: 7px;
-    background: rgba(255, 255, 255, 0.5);
+    width: 6px;
+    height: 6px;
+    background: rgba(253, 251, 247, 0.45);
     border-radius: 50%;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 160ms var(--ease-editorial), transform 160ms var(--ease-editorial);
 }
 
-.dot.active { 
-    background: #ffffff; 
-    transform: scale(1.3); 
+.dot.active {
+    background: #fdfbf7;
+    transform: scale(1.25);
 }
 
 @keyframes fadeIn {
-    from { opacity: 0.6; }
+    from { opacity: 0; }
     to { opacity: 1; }
 }
 
-/* Pulsação do Audioguia em Execução */
-.audio-playing-pulse {
-    animation: pulseAudio 1.6s infinite ease-in-out;
+/* Estado Ativo do Audioguia (Sem brilho pulsante) */
+.audio-playing-active {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    border-color: rgba(136, 19, 55, 0.25);
 }
 
-@keyframes pulseAudio {
-    0% {
-        box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.4);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
-        transform: scale(1.02);
-    }
-    100% {
-        box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
-        transform: scale(1);
-    }
-}
-
-/* Área de Arraste (Drag Handle) no Painel */
+/* Área de Arraste no Painel */
 #sheet-drag-handle {
     touch-action: none;
     -webkit-user-select: none;
     user-select: none;
 }
 
-/* Transições e Foco para a Área de Comentários / Diário de Campo */
-#poi-comentario-input {
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+/* Filete duplo editorial para o Certificado impresso */
+.certificate-frame {
+    background-color: var(--bg-card);
+    border: 1px solid rgba(31, 27, 22, 0.16);
+    box-shadow: var(--shadow-float);
 }
 
-#poi-comentario-input:focus {
-    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.1);
+.certificate-inner-rule {
+    border: 1px solid rgba(136, 19, 55, 0.22);
+}
+
+/* Acordeão de categorias (sem transition-all) */
+#lista-categorias {
+    transition: opacity 180ms var(--ease-editorial);
 }
 
 #poi-nota-status {
-    animation: fadeIn 0.3s ease;
+    animation: fadeIn 180ms var(--ease-editorial);
 }

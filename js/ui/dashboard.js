@@ -1,8 +1,9 @@
 // Módulo Desacoplado: Painel de Inteligência da Curadoria (Dashboard Analítico)
-// Projeto: Recife: Museu a Céu Aberto (untangle-codebase)
+// Projeto: Recife: Museu a Céu Aberto (untangle-codebase + unslop)
 
 const DashboardModule = (() => {
     let filtroDashboardAtual = 'todos'; // 'todos' | 'morador' | 'turista'
+    let cacheMetricasNuvem = null;
 
     function abrirDashboardCuradoria() {
         fetch('/api/curadoria', { credentials: 'same-origin' })
@@ -18,9 +19,24 @@ const DashboardModule = (() => {
         const modal = document.getElementById('modal-dashboard-curadoria');
         if (!modal) return;
         renderizarGraficosDashboard();
+        carregarMetricasNuvem();
         modal.classList.remove('hidden');
-        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.style.right === '0px') {
+        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.classList.contains('is-open')) {
             toggleMenu();
+        }
+    }
+
+    async function carregarMetricasNuvem() {
+        if (typeof apiClient !== 'undefined' && apiClient.backendUrl) {
+            try {
+                const metricas = await apiClient.obterMetricasCuradoria();
+                if (metricas && Array.isArray(metricas.rankingPois) && metricas.rankingPois.length > 0) {
+                    cacheMetricasNuvem = metricas;
+                    renderizarGraficosDashboard();
+                }
+            } catch (e) {
+                console.warn('[Dashboard] Recorrendo à telemetria local:', e);
+            }
         }
     }
 
@@ -35,96 +51,207 @@ const DashboardModule = (() => {
             const btn = document.getElementById(`btn-dash-${t}`);
             if (!btn) return;
             if (t === tipo) {
-                btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-xs transition";
+                btn.className = "h-7 px-3 rounded-md text-xs font-medium bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150";
             } else {
-                btn.className = "px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+                btn.className = "h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150";
             }
         });
         renderizarGraficosDashboard();
     }
 
+    function correspondeAoFiltroLocal() {
+        if (filtroDashboardAtual === 'todos') return true;
+        if (typeof syncManager === 'undefined') return false;
+        if (filtroDashboardAtual === 'morador') return syncManager.isMorador();
+        if (filtroDashboardAtual === 'turista') return syncManager.isTurista();
+        return true;
+    }
+
     function renderizarGraficosDashboard() {
-        const stats = (typeof telemetry !== 'undefined') ? telemetry.obterEstatisticas() : { acessos: {}, dwellTime: {} };
-        const listaPois = typeof obterListaPois === 'function' ? obterListaPois() : (typeof pontosDeInteresse !== 'undefined' ? pontosDeInteresse : []);
         const listaAcessos = document.getElementById('dash-ranking-acessos');
         const listaDwell = document.getElementById('dash-ranking-dwell');
         const totalAcessosEl = document.getElementById('dash-total-acessos');
         const totalDwellEl = document.getElementById('dash-total-dwell');
-        if (!listaAcessos || !listaDwell || listaPois.length === 0) return;
+        const fonteLabel = document.getElementById('dash-fonte-label');
+        const escopoLabel = document.getElementById('dash-escopo-label');
+        const notaLabel = document.getElementById('dash-nota-agregacao');
+        const totalAcessosLabel = document.getElementById('dash-total-acessos-label');
+        if (!listaAcessos || !listaDwell) return;
 
-        // MVP: segmentação disponível apenas como filtro de interface.
-        // Não há agregação remota; os indicadores usam somente dados locais desta sessão/dispositivo.
-        const multiplicador = filtroDashboardAtual === 'morador' ? 0.42 : (filtroDashboardAtual === 'turista' ? 0.58 : 1.0);
+        // Se houver métricas agregadas da nuvem (Supabase Views)
+        if (cacheMetricasNuvem && Array.isArray(cacheMetricasNuvem.rankingPois)) {
+            const poisNuvem = cacheMetricasNuvem.rankingPois;
+            const totalAcessosNuvem = poisNuvem.reduce((acc, p) => acc + (p.total_visualizacoes || 0), 0);
 
-        // 1. Mapeia e ordena POIs mais acessados
+            if (totalAcessosNuvem > 0) {
+                if (fonteLabel) fonteLabel.innerText = "Nuvem (Supabase)";
+                if (escopoLabel) escopoLabel.innerText = "Consolidado da Cidade";
+                if (totalAcessosLabel) totalAcessosLabel.innerText = "Visualizações Totais";
+                if (notaLabel) {
+                    notaLabel.innerText = "Métricas em tempo real agregadas entre todos os visitantes via PostgreSQL Views no Supabase.";
+                }
+
+                let fator = 1.0;
+                if (filtroDashboardAtual !== 'todos' && Array.isArray(cacheMetricasNuvem.perfilVisitantes)) {
+                    const perfis = cacheMetricasNuvem.perfilVisitantes;
+                    const totalGeral = perfis.reduce((s, r) => s + Number(r.total_eventos || 0), 0);
+                    if (totalGeral > 0) {
+                        if (filtroDashboardAtual === 'morador') {
+                            const rM = perfis.find(r => r.segmento === 'morador');
+                            fator = rM ? (Number(rM.total_eventos) / totalGeral) : 0.5;
+                        } else if (filtroDashboardAtual === 'turista') {
+                            const rT = perfis.filter(r => r.segmento.includes('turista'));
+                            const somaT = rT.reduce((s, r) => s + Number(r.total_eventos || 0), 0);
+                            fator = somaT > 0 ? (somaT / totalGeral) : 0.5;
+                        }
+                    }
+                }
+
+                // 1. Ranking de Acessos da Nuvem
+                const rankingA = poisNuvem
+                    .map(p => ({
+                        id: p.poi_id,
+                        titulo: p.titulo,
+                        acessos: Math.max(0, Math.round((p.total_visualizacoes || 0) * fator))
+                    }))
+                    .sort((a, b) => b.acessos - a.acessos);
+
+                const maxA = rankingA[0]?.acessos || 1;
+                let htmlA = '';
+                rankingA.slice(0, 5).forEach((item, idx) => {
+                    const pct = item.acessos > 0 ? Math.round((item.acessos / maxA) * 100) : 0;
+                    htmlA += `
+                        <div>
+                            <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
+                                <span class="font-medium text-ink truncate">${idx + 1}. ${item.titulo}</span>
+                                <span class="font-mono text-ink-secondary tabular-nums shrink-0">${item.acessos}</span>
+                            </div>
+                            <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
+                                <div class="bg-carmim h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+                listaAcessos.innerHTML = htmlA;
+                if (totalAcessosEl) {
+                    const somaAcessos = rankingA.reduce((s, i) => s + i.acessos, 0);
+                    totalAcessosEl.innerText = String(somaAcessos);
+                }
+
+                // 2. Ranking de Permanência (Dwell) da Nuvem
+                const rankingD = poisNuvem
+                    .map(p => ({
+                        id: p.poi_id,
+                        titulo: p.titulo,
+                        minutos: Math.round(((p.tempo_total_permanencia_segundos || 0) * fator) / 60)
+                    }))
+                    .sort((a, b) => b.minutos - a.minutos);
+
+                const maxD = rankingD[0]?.minutos || 1;
+                let htmlD = '';
+                rankingD.slice(0, 5).forEach((item, idx) => {
+                    const pct = item.minutos > 0 ? Math.round((item.minutos / maxD) * 100) : 0;
+                    htmlD += `
+                        <div>
+                            <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
+                                <span class="font-normal text-ink-secondary truncate">${idx + 1}. ${item.titulo}</span>
+                                <span class="font-mono text-ink-muted tabular-nums shrink-0">${item.minutos} min</span>
+                            </div>
+                            <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
+                                <div class="bg-ink/40 h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+                listaDwell.innerHTML = htmlD;
+                if (totalDwellEl) {
+                    const somaMin = rankingD.reduce((s, i) => s + i.minutos, 0);
+                    totalDwellEl.innerText = `${somaMin} min`;
+                }
+                return;
+            }
+        }
+
+        // Modo de Contingência / Fallback Local (Sessão do Dispositivo)
+        const stats = (typeof telemetry !== 'undefined') ? telemetry.obterEstatisticas() : { acessos: {}, dwellTime: {} };
+        const listaPois = typeof obterListaPois === 'function' ? obterListaPois() : (typeof pontosDeInteresse !== 'undefined' ? pontosDeInteresse : []);
+        if (listaPois.length === 0) return;
+
+        if (fonteLabel) fonteLabel.innerText = "Apenas dispositivo";
+        if (escopoLabel) escopoLabel.innerText = "Escopo: sessão local";
+        if (totalAcessosLabel) totalAcessosLabel.innerText = "Visualizações locais";
+        if (notaLabel) {
+            notaLabel.innerText = "Estes indicadores refletem a telemetria da sessão local. Ao carregar a nuvem, serão exibidas as métricas consolidadas.";
+        }
+
+        const ativoNoFiltro = correspondeAoFiltroLocal();
+
         const rankingAcessos = listaPois.map(p => {
             const id = String(p.id);
-            const contagemBase = stats.acessos[id] || 0;
-            const acessosAjustados = Math.round(contagemBase * multiplicador);
+            const acessos = ativoNoFiltro ? (stats.acessos[id] || 0) : 0;
             return {
                 id: p.id,
                 titulo: p.titulo,
-                categoria: p.categoria,
-                acessos: acessosAjustados
+                acessos
             };
         }).sort((a, b) => b.acessos - a.acessos);
 
+        const totalAcessosReal = rankingAcessos.reduce((soma, item) => soma + item.acessos, 0);
         const maxAcessos = rankingAcessos[0]?.acessos || 1;
-        let somaAcessos = 0;
 
         let htmlA = '';
         rankingAcessos.slice(0, 5).forEach((item, idx) => {
-            somaAcessos += item.acessos;
-            const pct = Math.round((item.acessos / maxAcessos) * 100);
+            const pct = item.acessos > 0 ? Math.round((item.acessos / maxAcessos) * 100) : 0;
             htmlA += `
-                <div class="mb-2">
-                    <div class="flex justify-between items-center text-xs mb-1">
-                        <span class="font-bold text-slate-800 truncate max-w-[200px]">${idx + 1}. ${item.titulo}</span>
-                        <span class="font-mono text-slate-600 font-bold">${item.acessos} acessos</span>
+                <div>
+                    <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
+                        <span class="font-medium text-ink truncate">${idx + 1}. ${item.titulo}</span>
+                        <span class="font-mono text-ink-secondary tabular-nums shrink-0">${item.acessos}</span>
                     </div>
-                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                        <div class="bg-rose-700 h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-carmim h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
                     </div>
                 </div>
             `;
         });
         listaAcessos.innerHTML = htmlA;
-        if (totalAcessosEl) totalAcessosEl.innerText = `${somaAcessos * 3} visualizações`;
+        if (totalAcessosEl) totalAcessosEl.innerText = String(totalAcessosReal);
 
-        // 2. Mapeia e ordena POIs com maior permanência (Dwell Time)
         const rankingDwell = listaPois.map(p => {
             const id = String(p.id);
-            const msBase = stats.dwellTime[id] || 0;
-            const msAjustado = Math.round(msBase * multiplicador);
-            const minutos = Math.round(msAjustado / 60000);
+            const msBase = ativoNoFiltro ? (stats.dwellTime[id] || 0) : 0;
+            const minutos = Math.round(msBase / 60000);
             return {
                 id: p.id,
                 titulo: p.titulo,
-                minutos: minutos
+                minutos
             };
         }).sort((a, b) => b.minutos - a.minutos);
 
         const maxDwell = rankingDwell[0]?.minutos || 1;
         let htmlD = '';
         rankingDwell.slice(0, 5).forEach((item, idx) => {
-            const pct = Math.round((item.minutos / maxDwell) * 100);
+            const pct = item.minutos > 0 ? Math.round((item.minutos / maxDwell) * 100) : 0;
             htmlD += `
-                <div class="mb-2">
-                    <div class="flex justify-between items-center text-xs mb-1">
-                        <span class="font-bold text-slate-800 truncate max-w-[200px]">${idx + 1}. ${item.titulo}</span>
-                        <span class="font-mono text-emerald-800 font-bold">${item.minutos} min médios</span>
+                <div>
+                    <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
+                        <span class="font-normal text-ink-secondary truncate">${idx + 1}. ${item.titulo}</span>
+                        <span class="font-mono text-ink-muted tabular-nums shrink-0">${item.minutos} min</span>
                     </div>
-                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                        <div class="bg-emerald-600 h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
+                        <div class="bg-ink/40 h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
                     </div>
                 </div>
             `;
         });
         listaDwell.innerHTML = htmlD;
-        const totalDwellMinutos = listaPois.reduce((soma, p) => soma + ((stats.dwellTime[String(p.id)] || 0) / 60000), 0);
-        if (totalDwellEl) totalDwellEl.innerText = totalDwellMinutos > 0
-            ? `${Math.round(totalDwellMinutos)} min acumulados`
-            : 'Sem dados locais';
+
+        const totalDwellMinutos = ativoNoFiltro
+            ? listaPois.reduce((soma, p) => soma + ((stats.dwellTime[String(p.id)] || 0) / 60000), 0)
+            : 0;
+        if (totalDwellEl) {
+            totalDwellEl.innerText = `${Math.round(totalDwellMinutos)} min`;
+        }
     }
 
     return {

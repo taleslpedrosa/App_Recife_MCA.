@@ -43,7 +43,7 @@ const CarouselModule = (() => {
     function renderizar(container, poi) {
         if (!container) return;
         container.innerHTML = '';
-        container.className = "carousel-container w-full bg-slate-100 mb-5 border border-slate-200/60 shadow-inner";
+        container.className = "carousel-container w-full mb-5";
 
         const listaImagens = normalizarUrlsImagens(poi);
         let indiceAtual = 0;
@@ -65,10 +65,10 @@ const CarouselModule = (() => {
 
             const urlSegura = sanitizarUrlImagem(src);
             const aplicarFallback = () => {
-                slide.style.background = 'linear-gradient(135deg, #1e293b 0%, #334155 100%)';
-                slide.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center text-slate-300">
-                    <span class="material-symbols-outlined text-4xl mb-1 text-slate-400">account_balance</span>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recife: Museu a Céu Aberto</span>
+                slide.style.background = '#efe9df';
+                slide.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center gap-2 text-ink-muted">
+                    <span class="material-symbols-outlined text-[28px] text-ink-muted">account_balance</span>
+                    <span class="font-mono text-xs text-ink-muted">Recife · Acervo fotográfico</span>
                 </div>`;
             };
 

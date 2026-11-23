@@ -76,8 +76,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // 5. Verifica se há Deep Link direto para um POI na URL
     verificarDeepLink();
 
-    // 6. Sincroniza com o Google Sheets (se configurado, atualiza cache e mapa)
-    if (typeof inicializarGoogleSheets === 'function') {
+    // 6. Sincroniza dados via Camada de API (com fallback em 3 níveis: Backend -> Sheets -> dados.js)
+    if (typeof apiClient !== 'undefined' && typeof apiClient.inicializarDados === 'function') {
+        apiClient.inicializarDados();
+    } else if (typeof inicializarGoogleSheets === 'function') {
         inicializarGoogleSheets();
     }
 

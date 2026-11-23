@@ -56,13 +56,15 @@ const PassportModule = (() => {
         const jaVisitou = visitados.includes(poi.id);
 
         if (jaVisitou) {
-            btn.className = "w-full mt-3 py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition active:scale-95 shadow-xs border bg-emerald-600 hover:bg-emerald-700 border-emerald-700 text-white";
+            btn.className = "w-full mt-3 h-10 px-4 rounded-lg text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.99] border bg-moss-soft hover:bg-moss/15 border-moss/30 text-moss";
+            ico.className = "material-symbols-outlined text-[18px] text-moss";
             ico.innerText = "check_circle";
-            txt.innerText = "Local Carimbado no Passaporte!";
+            txt.innerText = "Local carimbado no Passaporte";
         } else {
-            btn.className = "w-full mt-3 py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition active:scale-95 shadow-xs border bg-amber-50 hover:bg-amber-100/80 border-amber-300/80 text-amber-900";
+            btn.className = "w-full mt-3 h-10 px-4 rounded-lg text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.99] border border-ink/15 bg-paper-card hover:bg-paper-raised text-ink";
+            ico.className = "material-symbols-outlined text-[18px] text-carmim";
             ico.innerText = "bookmark_add";
-            txt.innerText = "Carimbar Visita no Passaporte";
+            txt.innerText = "Carimbar visita no Passaporte";
         }
     }
 
@@ -94,29 +96,29 @@ const PassportModule = (() => {
 
                 if (concluido) {
                     htmlR += `
-                        <div class="flex items-center justify-between p-2.5 rounded-xl border border-amber-300 bg-amber-50/70 shadow-xs mb-2">
-                            <div class="flex items-center gap-2">
-                                <span class="text-base">🏆</span>
-                                <div>
-                                    <span class="text-xs font-bold text-amber-950 block">${rot.name}</span>
-                                    <span class="text-[9.5px] font-semibold text-amber-700">100% Concluído (${visitadosNoRoteiro}/${totalNoRoteiro})</span>
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-carmim/25 bg-carmim-soft/60">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="material-symbols-outlined text-[18px] text-carmim shrink-0" aria-hidden="true">workspace_premium</span>
+                                <div class="min-w-0">
+                                    <span class="text-[13px] font-medium text-ink block truncate">${rot.name}</span>
+                                    <span class="font-mono text-xs tabular-nums text-carmim">${visitadosNoRoteiro}/${totalNoRoteiro} concluído</span>
                                 </div>
                             </div>
-                            <button onclick="exibirCertificado('${chave}')" class="bg-amber-800 hover:bg-amber-900 text-white text-[9.5px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-lg transition active:scale-95 shadow-xs">
-                                Ver Certificado
+                            <button onclick="exibirCertificado('${chave}')" class="shrink-0 h-8 px-3 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-xs font-medium transition-colors duration-150">
+                                Certificado
                             </button>
                         </div>
                     `;
                 } else {
                     const pctR = totalNoRoteiro > 0 ? Math.round((visitadosNoRoteiro / totalNoRoteiro) * 100) : 0;
                     htmlR += `
-                        <div class="p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 mb-2">
-                            <div class="flex justify-between items-center mb-1">
-                                <span class="text-xs font-medium text-slate-700">${rot.name}</span>
-                                <span class="text-[10px] font-mono font-bold text-slate-500">${visitadosNoRoteiro}/${totalNoRoteiro}</span>
+                        <div class="p-3 rounded-xl border border-ink/10 bg-paper">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <span class="text-[13px] font-medium text-ink">${rot.name}</span>
+                                <span class="font-mono text-xs tabular-nums text-ink-muted">${visitadosNoRoteiro}/${totalNoRoteiro}</span>
                             </div>
-                            <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-slate-700 h-full rounded-full transition-all duration-300" style="width: ${pctR}%"></div>
+                            <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
+                                <div class="bg-ink/60 h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pctR}%"></div>
                             </div>
                         </div>
                     `;
@@ -129,12 +131,21 @@ const PassportModule = (() => {
     function abrirModalPassaporte() {
         atualizarInterfacePassaporte();
         const modal = document.getElementById('modal-passaporte');
-        if (modal) modal.classList.remove('hidden');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+        }
+        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.classList.contains('is-open')) {
+            toggleMenu();
+        }
     }
 
     function fecharModalPassaporte() {
         const modal = document.getElementById('modal-passaporte');
-        if (modal) modal.classList.add('hidden');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+        }
     }
 
     function exibirCertificado(roteiroChave) {
@@ -161,18 +172,18 @@ const PassportModule = (() => {
 
     function compartilharCertificado() {
         if (!roteiroCertificadoAtivo) return;
-        const texto = `🏆 Concluí 100% do roteiro '${roteiroCertificadoAtivo.name}' no projeto Recife: Museu a Céu Aberto! Explore você também:`;
+        const texto = `Concluí o roteiro "${roteiroCertificadoAtivo.name}" no Recife: Museu a Céu Aberto.`;
         const url = window.location.origin + window.location.pathname;
 
         if (navigator.share) {
             navigator.share({
-                title: `Certificado de Conclusão - ${roteiroCertificadoAtivo.name}`,
+                title: `Certificado de conclusão — ${roteiroCertificadoAtivo.name}`,
                 text: texto,
                 url: url
             }).catch(() => {});
         } else if (navigator.clipboard) {
             navigator.clipboard.writeText(`${texto}\n${url}`).then(() => {
-                alert('Texto de conquista copiado para a área de transferência!');
+                alert('Texto do certificado copiado para a área de transferência.');
             });
         }
     }

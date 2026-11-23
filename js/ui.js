@@ -74,11 +74,12 @@ function toggleMenu() {
     const backdrop = document.getElementById('menu-backdrop');
     if (!menu || !backdrop) return;
 
-    if (menu.style.right === '0px') {
-        menu.style.right = '-100%';
+    const aberto = menu.classList.contains('is-open');
+    if (aberto) {
+        menu.classList.remove('is-open');
         backdrop.classList.add('hidden');
     } else {
-        menu.style.right = '0px';
+        menu.classList.add('is-open');
         backdrop.classList.remove('hidden');
     }
 }
@@ -107,7 +108,7 @@ function alternarExpansao(tipo) {
         elTxt.innerText = 'Menos';
         elIco.innerText = 'expand_less';
     } else {
-        elLista.style.maxHeight = '64px';
+        elLista.style.maxHeight = '76px';
         elTxt.innerText = 'Ver mais';
         elIco.innerText = 'expand_more';
     }
@@ -116,14 +117,24 @@ function alternarExpansao(tipo) {
 function atualizarContador(quantidade) {
     const contador = document.getElementById('contador-resultados');
     if (!contador) return;
+    contador.innerHTML = '';
+
+    const ponto = document.createElement('span');
+    ponto.className = 'w-1.5 h-1.5 rounded-full bg-carmim shrink-0';
+    ponto.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('span');
     if (typeof isRouteMode !== 'undefined' && isRouteMode) {
-        contador.innerText = `Roteiro: ${quantidade} pontos`;
-        contador.className = "absolute top-20 left-4 z-[1000] bg-[#881337]/95 backdrop-blur text-white px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider shadow-md transition-all";
+        label.textContent = `Roteiro · ${quantidade} pontos`;
+        contador.className = "fixed top-[72px] left-4 z-[1000] h-8 px-3 rounded-lg bg-carmim-soft border border-carmim/25 text-carmim font-mono text-xs tabular-nums flex items-center gap-2 shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-colors duration-150 ease-editorial";
     } else {
-        const texto = quantidade === 1 ? 'local exibido' : 'locais exibidos';
-        contador.innerText = `${quantidade} ${texto}`;
-        contador.className = "absolute top-20 left-4 z-[1000] bg-slate-900/90 backdrop-blur text-white px-3 py-1.5 rounded-lg text-[9px] font-bold uppercase tracking-wider shadow-md transition-all";
+        const texto = quantidade === 1 ? 'local' : 'locais';
+        label.textContent = `${quantidade} ${texto}`;
+        contador.className = "fixed top-[72px] left-4 z-[1000] h-8 px-3 rounded-lg bg-paper-card border border-ink/10 text-ink-secondary font-mono text-xs tabular-nums flex items-center gap-2 shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-colors duration-150 ease-editorial";
     }
+
+    contador.appendChild(ponto);
+    contador.appendChild(label);
 }
 
 // =========================================================================
@@ -152,7 +163,7 @@ function inicializarFiltros() {
     divCats.innerHTML = '';
     const btnTodasCat = document.createElement('button');
     btnTodasCat.setAttribute('data-val', 'TODAS_CATS');
-    btnTodasCat.className = 'btn-cat bg-slate-900 text-white text-[11px] px-2.5 py-1.5 rounded-md font-semibold transition';
+    btnTodasCat.className = 'btn-cat h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150';
     btnTodasCat.textContent = 'Todas';
     btnTodasCat.addEventListener('click', () => clicarCategoria(null));
     divCats.appendChild(btnTodasCat);
@@ -160,7 +171,7 @@ function inicializarFiltros() {
     mapaCategorias.forEach((catExibicao) => {
         const btn = document.createElement('button');
         btn.setAttribute('data-val', catExibicao);
-        btn.className = 'btn-cat bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/60 text-[11px] px-2.5 py-1.5 rounded-md font-medium transition';
+        btn.className = 'btn-cat h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150';
         btn.textContent = catExibicao;
         btn.addEventListener('click', () => clicarCategoria(catExibicao));
         divCats.appendChild(btn);
@@ -187,14 +198,14 @@ function atualizarCoresBotoes() {
     document.querySelectorAll('.btn-cat').forEach(b => {
         const ativa = b.getAttribute('data-val') === (catSelecionada || 'TODAS_CATS');
         b.className = ativa
-            ? "btn-cat bg-slate-900 text-white text-[11px] px-2.5 py-1.5 rounded-md font-semibold transition"
-            : "btn-cat bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/60 text-[11px] px-2.5 py-1.5 rounded-md font-medium transition";
+            ? "btn-cat h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150"
+            : "btn-cat h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150";
     });
     document.querySelectorAll('.btn-tag').forEach(b => {
         const ativa = b.getAttribute('data-val') === (tagSelecionada || 'TODAS_TAGS');
         b.className = ativa
-            ? "btn-tag bg-slate-900 text-white text-[11px] px-2.5 py-1.5 rounded-md font-semibold transition"
-            : "btn-tag bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/60 text-[11px] px-2.5 py-1.5 rounded-md font-medium transition";
+            ? "btn-tag h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150"
+            : "btn-tag h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150";
     });
 }
 
@@ -203,8 +214,8 @@ function filtrarPorEpoca(epoca) {
     document.querySelectorAll('.btn-epoca').forEach(b => {
         const estaAtiva = b.getAttribute('data-epoca') === epocaSelecionada;
         b.className = estaAtiva
-            ? "btn-epoca bg-slate-900 text-white text-[10px] p-2 rounded-lg font-bold transition text-left"
-            : "btn-epoca bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] p-2 rounded-lg font-medium transition text-left";
+            ? "btn-epoca h-8 px-3 rounded-lg bg-carmim-soft border border-carmim/25 text-carmim text-xs font-medium transition-colors duration-150 text-left"
+            : "btn-epoca h-8 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left";
     });
     filtrarGeral();
 }
@@ -244,7 +255,7 @@ function inicializarFiltroSeculos() {
     [...existentes.keys()].sort((a, b) => a - b).forEach(seculo => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn-epoca bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] p-2 rounded-lg font-medium transition text-left';
+        btn.className = 'btn-epoca h-8 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left';
         btn.dataset.epoca = `seculo-${seculo}`;
         btn.textContent = `Século ${nomeSeculoRomanizado(seculo)}`;
         btn.onclick = () => filtrarPorEpoca(`seculo-${seculo}`);
@@ -451,9 +462,9 @@ function mudarIdioma(lang) {
             const btn = document.getElementById(`btn-lang-${l}`);
             if (!btn) return;
             if (l === lang) {
-                btn.className = "px-2 py-0.5 text-[10px] font-bold rounded bg-white text-slate-800 shadow-xs transition";
+                btn.className = "navbar-lang h-7 px-2.5 text-xs font-medium rounded-md bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150";
             } else {
-                btn.className = "px-2 py-0.5 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition";
+                btn.className = "navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150";
             }
         });
     }

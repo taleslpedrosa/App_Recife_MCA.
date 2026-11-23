@@ -7,10 +7,34 @@ class TelemetryEngine {
         this.activeDwell = null; // { poiId, startTime }
         this.dados = this.carregarDados();
         this.saveTimeout = null;
-        window.addEventListener('pagehide', () => {
-            this.finalizarDwellTime();
-            this.salvarDados(true);
-        }, { once: true });
+        this.isEnviandoFila = false;
+
+        if (typeof window !== 'undefined') {
+            window.addEventListener('pagehide', () => {
+                this.finalizarDwellTime();
+                this.salvarDados(true);
+                this.descarregarFila();
+            }, { once: true });
+
+            window.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    this.finalizarDwellTime();
+                    this.salvarDados(true);
+                    this.descarregarFila();
+                }
+            });
+
+            window.addEventListener('online', () => {
+                this.descarregarFila();
+            });
+
+            // Envio em segundo plano periódico a cada 45 segundos
+            this.intervaloSync = setInterval(() => {
+                if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+                    this.descarregarFila();
+                }
+            }, 45000);
+        }
     }
 
     carregarDados() {
@@ -124,6 +148,33 @@ class TelemetryEngine {
         // Limita a fila local para os últimos 200 eventos
         if (this.dados.eventosFila.length > 200) {
             this.dados.eventosFila.shift();
+        }
+
+        // Se acumular mais de 10 eventos na fila, tenta descarregar em background
+        if (this.dados.eventosFila.length >= 10) {
+            this.descarregarFila();
+        }
+    }
+
+    async descarregarFila() {
+        if (this.isEnviandoFila) return;
+        if (!this.dados.eventosFila || this.dados.eventosFila.length === 0) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        if (typeof apiClient === 'undefined' || !apiClient.backendUrl) return;
+
+        this.isEnviandoFila = true;
+        const lote = this.dados.eventosFila.slice(0, 50);
+
+        try {
+            const enviado = await apiClient.enviarTelemetriaLote(lote);
+            if (enviado) {
+                this.dados.eventosFila = this.dados.eventosFila.slice(lote.length);
+                this.salvarDados(true);
+            }
+        } catch (e) {
+            console.warn('[MCA Telemetria] Falha silenciosa ao sincronizar lote:', e);
+        } finally {
+            this.isEnviandoFila = false;
         }
     }
 

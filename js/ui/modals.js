@@ -5,7 +5,7 @@ const ModalsModule = (() => {
     function abrirSobre() {
         const modal = document.getElementById('modal-sobre');
         if (modal) modal.classList.remove('hidden');
-        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.style.right === '0px') {
+        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.classList.contains('is-open')) {
             toggleMenu();
         }
     }
@@ -31,23 +31,46 @@ const ModalsModule = (() => {
 
         const divLogado = document.getElementById('auth-painel-logado');
         const divNaoLogado = document.getElementById('auth-painel-naologado');
+        const badgeNuvem = document.getElementById('auth-logado-badge');
+        const emailTitulo = document.getElementById('auth-logado-email');
+        const descTexto = document.getElementById('auth-logado-desc');
+        const btnLogout = document.getElementById('btn-auth-logout');
+        const badgeRole = document.getElementById('auth-user-role');
+        const elTipo = document.getElementById('auth-user-tipo');
 
-        const tipoVisitante = typeof syncManager !== 'undefined'
-            ? syncManager.perfil?.tipoVisitante
-            : null;
+        const mapTipo = {
+            morador: 'Morador da cidade',
+            turista_nacional: 'Turista brasileiro',
+            turista_internacional: 'Turista internacional',
+            nao_definido: 'Não especificado'
+        };
+
+        const isLogadoNuvem = (typeof syncManager !== 'undefined') && syncManager.isAutenticado();
+        const tipoVisitante = (typeof syncManager !== 'undefined') ? syncManager.perfil?.tipoVisitante : null;
         const perfilConfigurado = Boolean(tipoVisitante && tipoVisitante !== 'nao_definido');
-        if (perfilConfigurado) {
+
+        if (isLogadoNuvem) {
             if (divLogado) divLogado.classList.remove('hidden');
             if (divNaoLogado) divNaoLogado.classList.add('hidden');
-
-            const elTipo = document.getElementById('auth-user-tipo');
+            if (badgeNuvem) badgeNuvem.classList.remove('hidden');
+            if (emailTitulo) emailTitulo.innerText = syncManager.sessao.user?.email || 'Conta Conectada';
+            if (descTexto) descTexto.innerText = 'Carimbos e notas sincronizados em tempo real com o banco de dados.';
+            if (btnLogout) btnLogout.classList.remove('hidden');
+            if (badgeRole) {
+                badgeRole.classList.toggle('hidden', !syncManager.isCurador());
+            }
             if (elTipo) {
-                const mapTipo = {
-                    morador: '🏠 Morador da Cidade',
-                    turista_nacional: '✈️ Turista Brasileiro',
-                    turista_internacional: '🌍 Turista Internacional',
-                    nao_definido: 'Não especificado'
-                };
+                elTipo.innerText = mapTipo[syncManager.perfil.tipoVisitante] || 'Visitante';
+            }
+        } else if (perfilConfigurado) {
+            if (divLogado) divLogado.classList.remove('hidden');
+            if (divNaoLogado) divNaoLogado.classList.add('hidden');
+            if (badgeNuvem) badgeNuvem.classList.add('hidden');
+            if (emailTitulo) emailTitulo.innerText = 'Perfil local';
+            if (descTexto) descTexto.innerText = 'Perfil e visitas salvos somente neste dispositivo.';
+            if (btnLogout) btnLogout.classList.add('hidden');
+            if (badgeRole) badgeRole.classList.add('hidden');
+            if (elTipo) {
                 elTipo.innerText = mapTipo[syncManager.perfil.tipoVisitante] || 'Visitante';
             }
         } else {
@@ -57,6 +80,70 @@ const ModalsModule = (() => {
 
         modal.classList.remove('hidden');
         modal.setAttribute('aria-hidden', 'false');
+    }
+
+    async function enviarMagicLinkPwa() {
+        const input = document.getElementById('auth-magic-email');
+        const feedback = document.getElementById('auth-magic-feedback');
+        const otpContainer = document.getElementById('auth-otp-container');
+        if (!input || !feedback) return;
+        const email = input.value.trim();
+        if (!email || !email.includes('@')) {
+            feedback.innerText = 'Por favor, digite um e-mail válido.';
+            feedback.className = 'text-[11px] text-terracotta mt-1 block';
+            return;
+        }
+
+        feedback.innerText = 'Enviando link de acesso e código de segurança...';
+        feedback.className = 'text-[11px] text-ink-muted mt-1 block';
+
+        if (typeof syncManager !== 'undefined') {
+            const ok = await syncManager.enviarMagicLink(email);
+            if (ok) {
+                feedback.innerText = 'Link enviado! Você pode clicar no link do e-mail ou digitar o código de 6 dígitos abaixo:';
+                feedback.className = 'text-[11px] text-emerald-700 font-medium mt-1 block';
+                if (otpContainer) {
+                    otpContainer.classList.remove('hidden');
+                    const otpInput = document.getElementById('auth-otp-token');
+                    if (otpInput) otpInput.focus();
+                }
+            } else {
+                feedback.innerText = 'Não foi possível enviar o link. Verifique a conexão e tente novamente.';
+                feedback.className = 'text-[11px] text-terracotta mt-1 block';
+            }
+        }
+    }
+
+    async function validarCodigoOtpPwa() {
+        const inputEmail = document.getElementById('auth-magic-email');
+        const inputOtp = document.getElementById('auth-otp-token');
+        const feedback = document.getElementById('auth-magic-feedback');
+        if (!inputEmail || !inputOtp || !feedback) return;
+
+        const email = inputEmail.value.trim();
+        const token = inputOtp.value.trim();
+        if (!token) {
+            feedback.innerText = 'Por favor, digite o código de 6 dígitos.';
+            feedback.className = 'text-[11px] text-terracotta mt-1 block';
+            return;
+        }
+
+        feedback.innerText = 'Validando código de segurança...';
+        feedback.className = 'text-[11px] text-ink-muted mt-1 block';
+
+        if (typeof syncManager !== 'undefined') {
+            const ok = await syncManager.verificarCodigoOtp(email, token);
+            if (ok) {
+                feedback.innerText = 'Autenticação realizada com sucesso! Sincronizando passaporte...';
+                feedback.className = 'text-[11px] text-emerald-700 font-medium mt-1 block';
+                setTimeout(() => {
+                    abrirModalAuth();
+                }, 800);
+            } else {
+                feedback.innerText = 'Código inválido ou expirado. Verifique os números digitados.';
+                feedback.className = 'text-[11px] text-terracotta mt-1 block';
+            }
+        }
     }
 
     function fecharModalAuth() {
@@ -131,7 +218,9 @@ const ModalsModule = (() => {
         limparDadosLocaisMvp,
         abrirModalOnboarding,
         fecharModalOnboarding,
-        salvarOnboardingPerfil
+        salvarOnboardingPerfil,
+        enviarMagicLinkPwa,
+        validarCodigoOtpPwa
     };
 })();
 
@@ -148,3 +237,5 @@ window.limparDadosLocaisMvp = ModalsModule.limparDadosLocaisMvp;
 window.abrirModalOnboarding = ModalsModule.abrirModalOnboarding;
 window.fecharModalOnboarding = ModalsModule.fecharModalOnboarding;
 window.salvarOnboardingPerfil = ModalsModule.salvarOnboardingPerfil;
+window.enviarMagicLinkPwa = ModalsModule.enviarMagicLinkPwa;
+window.validarCodigoOtpPwa = ModalsModule.validarCodigoOtpPwa;

@@ -33,6 +33,11 @@ function iniciarGeolocalizacao() {
             ultimoGpsProcessado = agora;
             userLatLng = [pos.coords.latitude, pos.coords.longitude];
             
+            // Inferência automática e discreta de perfil (Morador vs. Turista) no primeiro fix GPS
+            if (typeof syncManager !== 'undefined' && typeof syncManager.inferirPerfilPorCoordenadas === 'function') {
+                syncManager.inferirPerfilPorCoordenadas(pos.coords.latitude, pos.coords.longitude);
+            }
+            
             if (!userMarker && map) {
                 const userIcon = L.divIcon({
                     className: 'clear-default',

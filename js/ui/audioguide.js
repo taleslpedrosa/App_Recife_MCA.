@@ -12,13 +12,13 @@ const AudioGuideModule = (() => {
         if (!btn || !ico || !txt) return;
 
         if (tocando) {
-            btn.classList.add('bg-rose-100', 'text-rose-700', 'audio-playing-pulse');
-            btn.classList.remove('bg-slate-100', 'text-slate-700');
+            btn.classList.add('audio-playing-active');
+            btn.classList.remove('bg-paper-raised', 'text-ink');
             ico.innerText = 'stop_circle';
             txt.innerText = 'Parar';
         } else {
-            btn.classList.remove('bg-rose-100', 'text-rose-700', 'audio-playing-pulse');
-            btn.classList.add('bg-slate-100', 'text-slate-700');
+            btn.classList.remove('audio-playing-active');
+            btn.classList.add('bg-paper-raised', 'text-ink');
             ico.innerText = 'volume_up';
             txt.innerText = 'Ouvir';
         }

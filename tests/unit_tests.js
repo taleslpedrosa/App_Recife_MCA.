@@ -121,4 +121,94 @@ function executarTestesUnitarios(assert) {
         syncManager.atualizarPerfil({ tipoVisitante: 'turista_internacional', cidadeOrigem: 'Montevideo' });
         assert.isTrue(syncManager.isTurista(), 'isTurista() deve ser true para turista internacional');
     });
+
+    // 9. Testes de Inferência Inteligente de Perfil por GPS
+    assert.suite('Inferência Inteligente de Perfil por Coordenadas GPS', () => {
+        // Reset de perfil para não definido
+        syncManager.perfil.tipoVisitante = 'nao_definido';
+        syncManager.inferirPerfilPorCoordenadas(-8.063155, -34.871140); // Marco Zero (RMR)
+        assert.isTrue(syncManager.isMorador(), 'Coordenada dentro da RMR deve inferir perfil morador');
+
+        // Reset e teste para outra cidade brasileira (São Paulo)
+        syncManager.perfil.tipoVisitante = 'nao_definido';
+        syncManager.inferirPerfilPorCoordenadas(-23.550520, -46.633308);
+        assert.isTrue(syncManager.isTurista(), 'Coordenada fora da RMR mas no Brasil deve inferir turista');
+        assert.isEqual(syncManager.perfil.tipoVisitante, 'turista_nacional', 'Deve ser classificado como turista nacional');
+
+        // Reset e teste para o exterior (Paris)
+        syncManager.perfil.tipoVisitante = 'nao_definido';
+        syncManager.inferirPerfilPorCoordenadas(48.8566, 2.3522);
+        assert.isEqual(syncManager.perfil.tipoVisitante, 'turista_internacional', 'Coordenada fora do Brasil deve inferir turista internacional');
+    });
+
+    // 10. Testes da Camada de API e Normalizador de Backend (McaApiClient)
+    assert.suite('Camada de API & Normalizador de Dados do Backend', () => {
+        assert.isTrue(typeof McaApiClient === 'function', 'Classe McaApiClient deve estar disponível');
+        assert.isTrue(typeof apiClient !== 'undefined', 'Instância singleton apiClient deve existir');
+
+        const clienteTeste = new McaApiClient();
+        const mockPayloadBackend = [
+            {
+                id: 101,
+                titulo_pt: 'Forte das Cinco Pontas',
+                tipo: 'Monumento',
+                categoria: 'Militar',
+                localizacao: { coordinates: [-34.880, -8.069] },
+                descricao_pt: 'Fortaleza histórica construída no século XVII.',
+                tags: ['historia', 'militar', 'holandeses'],
+                poi_imagens: [
+                    { ordem: 2, url: 'https://exemplo.com/foto2.webp' },
+                    { ordem: 1, url: 'https://exemplo.com/foto1.webp' }
+                ]
+            }
+        ];
+
+        const normalizados = clienteTeste.normalizarPoisBackend(mockPayloadBackend);
+        assert.isEqual(normalizados.length, 1, 'Deve normalizar exatamente 1 POI');
+        assert.isEqual(normalizados[0].titulo, 'Forte das Cinco Pontas', 'Título normalizado deve corresponder a titulo_pt');
+        assert.isEqual(normalizados[0].lat, -8.069, 'Latitude deve ser extraída das coordenadas GeoJSON/PostGIS');
+        assert.isEqual(normalizados[0].lng, -34.88, 'Longitude deve ser extraída das coordenadas GeoJSON/PostGIS');
+        assert.isEqual(normalizados[0].imagem[0], 'https://exemplo.com/foto1.webp', 'Fotos devem ser ordenadas pelo campo ordem');
+    });
+
+    // 11. Testes de Sessão e Autenticação Supabase (SyncManager)
+    assert.suite('Autenticação e Sessão do Passaporte na Nuvem', () => {
+        syncManager.removerSessao();
+        assert.isFalse(syncManager.isAutenticado(), 'isAutenticado() deve ser falso quando não houver sessão ativa');
+        assert.isFalse(syncManager.isCurador(), 'isCurador() deve ser falso para usuário não logado');
+
+        // Simula login de visitante normal
+        syncManager.salvarSessao({
+            access_token: 'mock_jwt_token',
+            expires_at: Date.now() + 3600000,
+            user: { id: 'usr-123', email: 'turista@recife.br', app_metadata: { role: 'visitante' } }
+        });
+        assert.isTrue(syncManager.isAutenticado(), 'isAutenticado() deve ser true após login');
+        assert.isFalse(syncManager.isCurador(), 'Visitante comum não deve ter permissão de curador');
+
+        // Simula login de historiador/curador
+        syncManager.salvarSessao({
+            access_token: 'mock_curador_jwt',
+            expires_at: Date.now() + 3600000,
+            user: { id: 'cur-999', email: 'historiador@mca.recife.pe.gov.br', app_metadata: { role: 'curador' } }
+        });
+        assert.isTrue(syncManager.isCurador(), 'isCurador() deve ser true quando role for curador');
+
+        // Métodos de Sincronização em Nuvem (Passaporte e Notas)
+        assert.isEqual(typeof syncManager.sincronizarNotasNuvem, 'function', 'sincronizarNotasNuvem() deve ser declarada');
+        assert.isEqual(typeof syncManager.salvarNotaNuvem, 'function', 'salvarNotaNuvem() deve ser declarada');
+        assert.isEqual(typeof syncManager.removerNotaNuvem, 'function', 'removerNotaNuvem() deve ser declarada');
+        assert.isEqual(typeof syncManager.sincronizarCarimboIndividual, 'function', 'sincronizarCarimboIndividual() deve ser declarada');
+
+        // Store reativo com forçarEstado e getter carimbosVisitados
+        assert.isTrue(Array.isArray(store.carimbosVisitados), 'store.carimbosVisitados deve ser um array');
+        store.toggleVisitado(99, true);
+        assert.isTrue(store.isVisitado(99), 'store.toggleVisitado com forcarEstado=true deve adicionar o POI');
+        store.toggleVisitado(99, false);
+        assert.isFalse(store.isVisitado(99), 'store.toggleVisitado com forcarEstado=false deve remover o POI');
+
+        // Logout
+        syncManager.removerSessao();
+        assert.isFalse(syncManager.isAutenticado(), 'Após logout, sessão deve ser limpa');
+    });
 }

@@ -1,4 +1,4 @@
-# Script de Execução Automatizada da Suíte de Testes da Aplicação
+﻿# Script de Execução Automatizada da Suíte de Testes da Aplicação
 # Projeto: Recife: Museu a Céu Aberto
 
 Write-Host "==========================================================" -ForegroundColor Cyan
@@ -112,6 +112,26 @@ Assert-Test "Autenticação & Perfil: SyncManager com detecção de Morador vs. 
     $sync -match "isTurista\("
 )
 
+Assert-Test "Autenticação Cloud: Métodos OAuth, Magic Link, OTP e Logout implementados em SyncManager" (
+    $sync -match "iniciarLoginGoogle\(" -and
+    $sync -match "enviarMagicLink\(" -and
+    $sync -match "verificarCodigoOtp\(" -and
+    $sync -match "fazerLogout\("
+)
+
+Assert-Test "Passaporte & Notas Cloud: Sincronização bidirecional de carimbos e notas de campo" (
+    $sync -match "sincronizarAposLogin\(" -and
+    $sync -match "sincronizarNotasNuvem\(" -and
+    $sync -match "sincronizarCarimboIndividual\(" -and
+    $sync -match "salvarNotaNuvem\("
+)
+
+Assert-Test "Interface Auth: Formulário de Magic Link e validação de código OTP no HTML" (
+    $index -match "id=['`"]auth-magic-email['`"]" -and
+    $index -match "id=['`"]auth-otp-container['`"]" -and
+    $index -match "id=['`"]auth-otp-token['`"]"
+)
+
 Assert-Test "Interface: Modais de Auth, Onboarding e Dashboard da Curadoria no HTML" (
     $index -match "id=['`"]modal-auth['`"]" -and
     $index -match "id=['`"]modal-onboarding['`"]" -and
@@ -129,8 +149,21 @@ Assert-Test "Dashboard: Funções de renderização analítica e filtro transver
 Write-Host "`n--- 6. TESTES DE DEPENDÊNCIAS & PRECACHE PWA ---" -ForegroundColor Yellow
 
 $sw = Get-Content "sw.js" -Raw
-Assert-Test "PWA: Versão de cache atualizada para museu-recife-v16" (
-    $sw -match "museu-recife-v16"
+$api = Get-Content "js/api.js" -Raw
+
+Assert-Test "Camada de API: McaApiClient com fallback em 3 níveis e normalizador implementados" (
+    $api -match "class\s+McaApiClient" -and
+    $api -match "normalizarPoisBackend\(" -and
+    $api -match "inicializarDados\(" -and
+    $api -match "const\s+apiClient\s*=\s*new\s+McaApiClient"
+)
+
+Assert-Test "PWA: Módulo api.js incluído no ASSETS_ESTRUTURAIS do Service Worker" (
+    $sw -match "api\.js"
+)
+
+Assert-Test "PWA: Versão de cache atualizada para museu-recife-v17" (
+    $sw -match "museu-recife-v17"
 )
 
 Assert-Test "Arquitetura Modular (untangle-codebase): Submódulos desacoplados de UI presentes" (

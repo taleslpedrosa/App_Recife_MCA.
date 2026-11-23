@@ -1,4 +1,4 @@
-const CACHE_NAME = 'museu-recife-v16';
+const CACHE_NAME = 'museu-recife-v17';
 
 const ASSETS_ESTRUTURAIS = [
     './',
@@ -22,6 +22,8 @@ const ASSETS_ESTRUTURAIS = [
     './js/ui/gestures.js',
     './js/ui.js',
     './js/sheets.js',
+    './js/config.js',
+    './js/api.js',
     './js/app.js',
     './vendor/leaflet/leaflet.css',
     './vendor/leaflet/leaflet.js',

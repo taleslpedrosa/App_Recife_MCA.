@@ -39,16 +39,25 @@ const NotesModule = (() => {
             }
 
             if (status) {
-                status.innerText = texto ? 'Salvo no celular!' : 'Nota excluída!';
+                status.innerText = texto ? 'Salvo' : 'Removida';
                 status.classList.remove('hidden');
                 setTimeout(() => {
                     status.classList.add('hidden');
                 }, 2500);
             }
+
+            // Sincronização em tempo real na nuvem se autenticado
+            if (typeof syncManager !== 'undefined' && syncManager.isAutenticado()) {
+                if (texto) {
+                    syncManager.salvarNotaNuvem(poi.id, texto);
+                } else {
+                    syncManager.removerNotaNuvem(poi.id);
+                }
+            }
         } catch (e) {
-            console.warn('Erro ao salvar no localStorage:', e);
+            console.warn('Erro ao salvar nota:', e);
             if (status) {
-                status.innerText = 'Erro ao salvar!';
+                status.innerText = 'Erro ao salvar';
                 status.classList.remove('hidden');
             }
         }
