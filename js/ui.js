@@ -1,14 +1,11 @@
-// Gerenciador Central de Interface (UI Coordinator & Facade)
-// Projeto: Recife: Museu a Céu Aberto (untangle-codebase)
-// Módulos desacoplados: js/ui/carousel.js, js/ui/audioguide.js, js/ui/notes.js,
-//                       js/ui/passport.js, js/ui/modals.js, js/ui/dashboard.js, js/ui/gestures.js
+// Coordenador Central de Interface (Filtros, Pesquisa e Bottom Sheet)
+// Submódulos especializados em js/ui/*.js gerenciam diretamente suas exportações globais
 
 let openedPoi = null;
 let catSelecionada = null;
-let tagSelecionada = null;
 let epocaSelecionada = null;
 let idiomaAtual = localStorage.getItem('recife_mca_idioma') || 'pt';
-const estadoExpansao = { cats: false, tags: false };
+const estadoExpansao = { cats: false };
 const estadoSecoesMenu = { roteiros: false, epocas: false };
 let searchDebounceTimeout = null;
 const cachePesquisaPoi = new WeakMap();
@@ -19,7 +16,7 @@ const cachePesquisaPoi = new WeakMap();
 
 function normalizarTexto(txt) {
     if (!txt) return '';
-    return txt.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+    return txt.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 }
 
 function obterListaPois() {
@@ -52,19 +49,6 @@ function textoPoiLocalizado(poi, campo) {
     return poi[campo] || '';
 }
 
-// Sanitização de URLs de imagens (compatibilidade retroativa / CWE-79)
-function sanitizarUrlImagem(url) {
-    if (typeof CarouselModule !== 'undefined' && CarouselModule.sanitizarUrlImagem) {
-        return CarouselModule.sanitizarUrlImagem(url);
-    }
-    if (!url || typeof url !== 'string') return '';
-    const limpa = url.trim();
-    if (/^(https?:\/\/|\/|\.\/|imagens\/)/i.test(limpa) && !limpa.includes("'") && !limpa.includes('"') && !limpa.includes('(') && !limpa.includes(')')) {
-        return limpa;
-    }
-    return '';
-}
-
 // =========================================================================
 // 2. CONTROLE DO MENU LATERAL & NAVEGAÇÃO
 // =========================================================================
@@ -77,9 +61,13 @@ function toggleMenu() {
     const aberto = menu.classList.contains('is-open');
     if (aberto) {
         menu.classList.remove('is-open');
+        menu.setAttribute('aria-hidden', 'true');
+        menu.inert = true;
         backdrop.classList.add('hidden');
     } else {
         menu.classList.add('is-open');
+        menu.setAttribute('aria-hidden', 'false');
+        menu.inert = false;
         backdrop.classList.remove('hidden');
     }
 }
@@ -97,19 +85,20 @@ function alternarSecaoMenu(secao) {
 }
 
 function alternarExpansao(tipo) {
-    const elLista = document.getElementById(tipo === 'cats' ? 'lista-categorias' : 'lista-tags');
-    const elTxt   = document.getElementById(tipo === 'cats' ? 'txt-toggle-cats' : 'txt-toggle-tags');
-    const elIco   = document.getElementById(tipo === 'cats' ? 'ico-toggle-cats' : 'ico-toggle-tags');
+    if (tipo !== 'cats') return;
+    const elLista = document.getElementById('lista-categorias');
+    const elTxt = document.getElementById('txt-toggle-cats');
+    const elIco = document.getElementById('ico-toggle-cats');
     if (!elLista || !elTxt || !elIco) return;
 
-    estadoExpansao[tipo] = !estadoExpansao[tipo];
-    if (estadoExpansao[tipo]) {
+    estadoExpansao.cats = !estadoExpansao.cats;
+    if (estadoExpansao.cats) {
         elLista.style.maxHeight = '1000px';
-        elTxt.innerText = 'Menos';
+        elTxt.innerText = typeof i18n !== 'undefined' ? i18n.t('verMenos') : 'Menos';
         elIco.innerText = 'expand_less';
     } else {
-        elLista.style.maxHeight = '76px';
-        elTxt.innerText = 'Ver mais';
+        elLista.style.maxHeight = '80px';
+        elTxt.innerText = typeof i18n !== 'undefined' ? i18n.t('verMais') : 'Ver mais';
         elIco.innerText = 'expand_more';
     }
 }
@@ -125,7 +114,8 @@ function atualizarContador(quantidade) {
 
     const label = document.createElement('span');
     if (typeof isRouteMode !== 'undefined' && isRouteMode) {
-        label.textContent = `Roteiro · ${quantidade} pontos`;
+        const rotLabel = typeof i18n !== 'undefined' ? i18n.t('pontosNoRoteiro') : 'pontos';
+        label.textContent = `Roteiro · ${quantidade} ${rotLabel}`;
         contador.className = "fixed top-[72px] left-4 z-[1000] h-8 px-3 rounded-lg bg-carmim-soft border border-carmim/25 text-carmim font-mono text-xs tabular-nums flex items-center gap-2 shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-colors duration-150 ease-editorial";
     } else {
         const texto = quantidade === 1 ? 'local' : 'locais';
@@ -138,7 +128,7 @@ function atualizarContador(quantidade) {
 }
 
 // =========================================================================
-// 3. FILTROS, CATEGORIAS, TAGS E LINHA DO TEMPO (ÉPOCAS)
+// 3. FILTROS, CATEGORIAS E LINHA DO TEMPO (SÉCULOS)
 // =========================================================================
 
 function inicializarFiltros() {
@@ -151,7 +141,7 @@ function inicializarFiltros() {
     listaPois.forEach(p => {
         if (p.categoria && typeof p.categoria === 'string') {
             const catLimpa = p.categoria.trim();
-            if (catLimpa !== "") {
+            if (catLimpa !== '') {
                 const chaveNorm = normalizarTexto(catLimpa);
                 if (!mapaCategorias.has(chaveNorm) || catLimpa.includes('í') || catLimpa.includes('é') || catLimpa.includes('ã')) {
                     mapaCategorias.set(chaveNorm, catLimpa);
@@ -163,15 +153,15 @@ function inicializarFiltros() {
     divCats.innerHTML = '';
     const btnTodasCat = document.createElement('button');
     btnTodasCat.setAttribute('data-val', 'TODAS_CATS');
-    btnTodasCat.className = 'btn-cat h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150';
-    btnTodasCat.textContent = 'Todas';
+    btnTodasCat.className = 'btn-cat h-9 px-3 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150';
+    btnTodasCat.textContent = typeof i18n !== 'undefined' ? i18n.t('todas') : 'Todas';
     btnTodasCat.addEventListener('click', () => clicarCategoria(null));
     divCats.appendChild(btnTodasCat);
 
     mapaCategorias.forEach((catExibicao) => {
         const btn = document.createElement('button');
         btn.setAttribute('data-val', catExibicao);
-        btn.className = 'btn-cat h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150';
+        btn.className = 'btn-cat h-9 px-3 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150';
         btn.textContent = catExibicao;
         btn.addEventListener('click', () => clicarCategoria(catExibicao));
         divCats.appendChild(btn);
@@ -182,14 +172,6 @@ function inicializarFiltros() {
 
 function clicarCategoria(valor) {
     catSelecionada = valor;
-    tagSelecionada = null;
-    atualizarCoresBotoes();
-    filtrarGeral();
-}
-
-function clicarTag(valor) {
-    tagSelecionada = valor;
-    catSelecionada = null;
     atualizarCoresBotoes();
     filtrarGeral();
 }
@@ -198,14 +180,8 @@ function atualizarCoresBotoes() {
     document.querySelectorAll('.btn-cat').forEach(b => {
         const ativa = b.getAttribute('data-val') === (catSelecionada || 'TODAS_CATS');
         b.className = ativa
-            ? "btn-cat h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150"
-            : "btn-cat h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150";
-    });
-    document.querySelectorAll('.btn-tag').forEach(b => {
-        const ativa = b.getAttribute('data-val') === (tagSelecionada || 'TODAS_TAGS');
-        b.className = ativa
-            ? "btn-tag h-8 px-2.5 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150"
-            : "btn-tag h-8 px-2.5 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150";
+            ? "btn-cat h-9 px-3 rounded-md bg-ink text-paper-card text-xs font-medium transition-colors duration-150"
+            : "btn-cat h-9 px-3 rounded-md bg-paper-raised text-ink-secondary hover:bg-paper-hover border border-ink/10 text-xs font-normal transition-colors duration-150";
     });
 }
 
@@ -214,8 +190,8 @@ function filtrarPorEpoca(epoca) {
     document.querySelectorAll('.btn-epoca').forEach(b => {
         const estaAtiva = b.getAttribute('data-epoca') === epocaSelecionada;
         b.className = estaAtiva
-            ? "btn-epoca h-8 px-3 rounded-lg bg-carmim-soft border border-carmim/25 text-carmim text-xs font-medium transition-colors duration-150 text-left"
-            : "btn-epoca h-8 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left";
+            ? "btn-epoca h-9 px-3 rounded-lg bg-carmim-soft border border-carmim/25 text-carmim text-xs font-medium transition-colors duration-150 text-left"
+            : "btn-epoca h-9 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left";
     });
     filtrarGeral();
 }
@@ -236,8 +212,8 @@ function obterSeculoPoi(poi) {
 
 function nomeSeculoRomanizado(seculo) {
     const valores = [
-        [21,'XXI'],[20,'XX'],[19,'XIX'],[18,'XVIII'],[17,'XVII'],
-        [16,'XVI'],[15,'XV'],[14,'XIV'],[13,'XIII'],[12,'XII'],[11,'XI'],[10,'X']
+        [21, 'XXI'], [20, 'XX'], [19, 'XIX'], [18, 'XVIII'], [17, 'XVII'],
+        [16, 'XVI'], [15, 'XV'], [14, 'XIV'], [13, 'XIII'], [12, 'XII'], [11, 'XI'], [10, 'X']
     ];
     return valores.find(([n]) => n === seculo)?.[1] || String(seculo);
 }
@@ -255,7 +231,7 @@ function inicializarFiltroSeculos() {
     [...existentes.keys()].sort((a, b) => a - b).forEach(seculo => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn-epoca h-8 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left';
+        btn.className = 'btn-epoca h-9 px-3 rounded-lg bg-paper hover:bg-paper-raised border border-ink/10 text-ink-secondary text-xs font-normal transition-colors duration-150 text-left';
         btn.dataset.epoca = `seculo-${seculo}`;
         btn.textContent = `Século ${nomeSeculoRomanizado(seculo)}`;
         btn.onclick = () => filtrarPorEpoca(`seculo-${seculo}`);
@@ -281,37 +257,19 @@ function filtrarGeral(bypassRoute = false) {
     const listaPois = obterListaPois();
     const filtrados = listaPois.filter(p => {
         const dadosPesquisa = obterDadosPesquisaPoi(p);
-        const tituloNorm = dadosPesquisa.titulo;
-        const descNorm   = dadosPesquisa.descricao;
-        const okTexto = !txtBusca || tituloNorm.includes(txtBusca) || descNorm.includes(txtBusca);
+        const okTexto = !txtBusca || dadosPesquisa.titulo.includes(txtBusca) || dadosPesquisa.descricao.includes(txtBusca);
 
         const catNorm = dadosPesquisa.categoria;
         const catSelNorm = normalizarTexto(catSelecionada);
         const okCat = !catSelecionada || (catNorm !== '' && catNorm === catSelNorm);
 
-        let okTag = true;
-        if (tagSelecionada) {
-            okTag = false;
-            if (p.tags && Array.isArray(p.tags)) {
-                okTag = p.tags.some(t => {
-                    if (!t) return false;
-                    return t.includes(tagSelecionada) || normalizarTexto(t).includes(normalizarTexto(tagSelecionada));
-                });
-            }
-        }
-
         let okEpoca = true;
-        if (epocaSelecionada) {
+        if (epocaSelecionada && epocaSelecionada.startsWith('seculo-')) {
             const seculoPoi = obterSeculoPoi(p);
-            if (epocaSelecionada === 'sem-data') okEpoca = seculoPoi === null;
-            else if (epocaSelecionada.startsWith('seculo-')) {
-                okEpoca = seculoPoi === Number(epocaSelecionada.replace('seculo-', ''));
-            } else {
-                okEpoca = true;
-            }
+            okEpoca = seculoPoi === Number(epocaSelecionada.replace('seculo-', ''));
         }
 
-        return okTexto && okCat && okTag && okEpoca;
+        return okTexto && okCat && okEpoca;
     });
 
     if (typeof renderMarkers === 'function') {
@@ -329,19 +287,23 @@ function filtrarGeral(bypassRoute = false) {
 
 function abrirDetalhesPoi(poi) {
     openedPoi = poi;
-    pararAudioGuia();
+    if (typeof store !== 'undefined' && store.setOpenedPoi) {
+        store.setOpenedPoi(poi);
+    }
+    if (typeof AudioGuideModule !== 'undefined' && AudioGuideModule.parar) {
+        AudioGuideModule.parar();
+    }
     if (typeof telemetry !== 'undefined') {
         telemetry.registrarVisualizacaoPoi(poi.id);
         telemetry.iniciarDwellTime(poi.id);
     }
 
-    // Título e Descrição
     const tituloEl = document.getElementById('poi-titulo');
     const descEl = document.getElementById('poi-desc');
-    if (tituloEl) tituloEl.innerText = textoPoiLocalizado(poi, 'titulo') || "Sem título";
-    if (descEl) descEl.innerText = textoPoiLocalizado(poi, 'descricao') || "Descrição detalhada em elaboração pelo acervo.";
+    if (tituloEl) tituloEl.innerText = textoPoiLocalizado(poi, 'titulo') || 'Sem título';
+    if (descEl) descEl.innerText = textoPoiLocalizado(poi, 'descricao') || 'Descrição detalhada em elaboração pelo acervo.';
 
-    // Renderiza Carrossel via CarouselModule
+    // Renderiza Galeria/Carrossel via CarouselModule
     const containerImg = document.getElementById('img-atual');
     if (containerImg && typeof CarouselModule !== 'undefined') {
         CarouselModule.renderizar(containerImg, poi);
@@ -350,7 +312,7 @@ function abrirDetalhesPoi(poi) {
     // Badge de Categoria
     const catBadge = document.getElementById('poi-categoria-badge');
     if (catBadge) {
-        if (poi.categoria && typeof poi.categoria === 'string' && poi.categoria.trim() !== "") {
+        if (poi.categoria && typeof poi.categoria === 'string' && poi.categoria.trim() !== '') {
             catBadge.innerText = poi.categoria;
             catBadge.classList.remove('hidden');
         } else {
@@ -358,11 +320,36 @@ function abrirDetalhesPoi(poi) {
         }
     }
 
+    // Bloco de Circuitos Relacionados ao POI
+    const circuitoBadge = document.getElementById('poi-circuitos-rel');
+    if (circuitoBadge) {
+        const roteirosAtivos = (typeof store !== 'undefined' && store.state?.roteiros && Object.keys(store.state.roteiros).length > 0)
+            ? store.state.roteiros
+            : (typeof roteiros !== 'undefined' ? roteiros : {});
+        const relacionados = Object.entries(roteirosAtivos)
+            .filter(([, r]) => Array.isArray(r.routeIds) && r.routeIds.includes(poi.id));
+
+        if (relacionados.length > 0) {
+            circuitoBadge.innerHTML = '';
+            relacionados.forEach(([slug, r]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'h-7 px-2.5 rounded-md bg-paper-raised hover:bg-paper-hover border border-ink/10 text-[11px] font-medium text-ink-secondary flex items-center gap-1 transition-colors duration-150';
+                btn.onclick = () => ativarRota(slug);
+                btn.textContent = `Circuito: ${r.name}`;
+                circuitoBadge.appendChild(btn);
+            });
+            circuitoBadge.classList.remove('hidden');
+        } else {
+            circuitoBadge.classList.add('hidden');
+        }
+    }
+
     // Bloco de Notas / Observações
     const blocoNotas = document.getElementById('poi-bloco-notas');
     const textoNotas = document.getElementById('poi-texto-notas');
     if (blocoNotas && textoNotas) {
-        if (poi.observacao && typeof poi.observacao === 'string' && poi.observacao.trim() !== "") {
+        if (poi.observacao && typeof poi.observacao === 'string' && poi.observacao.trim() !== '') {
             textoNotas.innerText = poi.observacao;
             blocoNotas.classList.remove('hidden');
         } else {
@@ -370,28 +357,23 @@ function abrirDetalhesPoi(poi) {
         }
     }
 
-    // Atualiza Distância GPS se o módulo de rotas estiver carregado
     if (typeof atualizarDistanciaPoi === 'function') {
         atualizarDistanciaPoi();
     }
-
-    // Carrega notas pessoais do visitante (NotesModule)
     if (typeof NotesModule !== 'undefined') {
         NotesModule.carregarNotaPoi(poi.id);
     }
-
-    // Atualiza estado do carimbo no passaporte (PassportModule)
     if (typeof PassportModule !== 'undefined') {
         PassportModule.atualizarEstadoBotaoCarimbo();
     }
 
-    // Centralização Suave do Mapa
     const pLng = poi.lng ?? 0;
     if (typeof map !== 'undefined' && map && poi.lat && pLng) {
-        map.panTo(new L.LatLng(poi.lat - 0.0035, pLng), { animate: true, duration: 0.5 });
+        const isLandscapeMobile = typeof window !== 'undefined' && window.innerHeight <= 540 && window.innerWidth > window.innerHeight;
+        const offsetLat = isLandscapeMobile ? 0 : -0.0035;
+        map.panTo(new L.LatLng(poi.lat + offsetLat, pLng), { animate: true, duration: 0.5 });
     }
 
-    // Atualiza URL com Deep Link (?poi=ID)
     if (window.history && window.history.replaceState) {
         const urlParams = new URLSearchParams(window.location.search);
         urlParams.set('poi', poi.id);
@@ -399,13 +381,14 @@ function abrirDetalhesPoi(poi) {
         window.history.replaceState({ poiId: poi.id }, '', novaUrl);
     }
 
-    // Exibe o painel inferior
     const sheet = document.getElementById('bottom-sheet');
     if (sheet) sheet.classList.add('open');
 }
 
 function fecharSheet() {
-    pararAudioGuia();
+    if (typeof AudioGuideModule !== 'undefined' && AudioGuideModule.parar) {
+        AudioGuideModule.parar();
+    }
     if (typeof telemetry !== 'undefined') telemetry.finalizarDwellTime();
     const sheet = document.getElementById('bottom-sheet');
     if (sheet) sheet.classList.remove('open');
@@ -424,26 +407,22 @@ function compartilharPoi() {
 
     const urlPoi = `${window.location.origin}${window.location.pathname}?poi=${openedPoi.id}`;
     const titulo = `${openedPoi.titulo} | Recife: Museu a Céu Aberto`;
-    const texto = `Conheça ${openedPoi.titulo} na cartografia histórica interativa Recife: Museu a Céu Aberto:`;
+    const texto = `Conheça ${openedPoi.titulo} no Recife: Museu a Céu Aberto:`;
 
     if (navigator.share) {
-        navigator.share({
-            title: titulo,
-            text: texto,
-            url: urlPoi
-        }).catch(err => {
+        navigator.share({ title: titulo, text: texto, url: urlPoi }).catch(err => {
             if (err.name !== 'AbortError') {
-                console.warn('Erro ao compartilhar nativamente:', err);
+                console.warn('Erro ao compartilhar:', err);
             }
         });
     } else if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(urlPoi).then(() => {
-            alert(`Link do local copiado para a área de transferência!\n\n${urlPoi}`);
+            alert(`Link copiado:\n\n${urlPoi}`);
         }).catch(() => {
-            prompt('Copie o link abaixo para compartilhar:', urlPoi);
+            prompt('Copie o link abaixo:', urlPoi);
         });
     } else {
-        prompt('Copie o link abaixo para compartilhar:', urlPoi);
+        prompt('Copie o link abaixo:', urlPoi);
     }
 }
 
@@ -457,20 +436,15 @@ function mudarIdioma(lang) {
 
     if (typeof i18n !== 'undefined' && i18n.setIdioma) {
         i18n.setIdioma(lang);
-    } else {
-        ['pt', 'en', 'es'].forEach(l => {
-            const btn = document.getElementById(`btn-lang-${l}`);
-            if (!btn) return;
-            if (l === lang) {
-                btn.className = "navbar-lang h-7 px-2.5 text-xs font-medium rounded-md bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150";
-            } else {
-                btn.className = "navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150";
-            }
-        });
+    }
+
+    // Reavalia perfil automático ao mudar idioma (sinal implícito para turista internacional)
+    if (typeof syncManager !== 'undefined' && typeof syncManager.inferirPerfilAutomatico === 'function') {
+        syncManager.inferirPerfilAutomatico({ idioma: lang });
     }
 
     if (typeof AudioGuideModule !== 'undefined' && AudioGuideModule.estaTocando()) {
-        tocarAudioGuia();
+        AudioGuideModule.tocar();
     }
     if (typeof openedPoi !== 'undefined' && openedPoi && typeof abrirDetalhesPoi === 'function') {
         abrirDetalhesPoi(openedPoi);
@@ -479,131 +453,4 @@ function mudarIdioma(lang) {
         const ativo = btn.id === `btn-lang-${lang}`;
         btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
     });
-}
-
-// =========================================================================
-// 6. FACHADAS & DELEGAÇÕES PARA MÓDULOS ESPECIALIZADOS
-// =========================================================================
-
-// Audioguia (AudioGuideModule)
-function alternarAudioGuia() {
-    return AudioGuideModule.alternar();
-}
-function tocarAudioGuia(poi) {
-    return AudioGuideModule.tocar(poi);
-}
-function pararAudioGuia() {
-    return AudioGuideModule.parar();
-}
-function atualizarBotaoAudio(tocando) {
-    return AudioGuideModule.atualizarBotaoAudio(tocando);
-}
-
-// Notas e Diário de Campo (NotesModule)
-function carregarNotaPoi(poiId) {
-    return NotesModule.carregarNotaPoi(poiId);
-}
-function salvarNotaPoi() {
-    return NotesModule.salvarNotaPoi();
-}
-function limparNotaPoi() {
-    return NotesModule.limparNotaPoi();
-}
-function enviarContribuicaoCuradoria() {
-    return NotesModule.enviarContribuicaoCuradoria();
-}
-function abrirModalColaborar() {
-    return NotesModule.abrirModalColaborar();
-}
-function fecharModalColaborar() {
-    return NotesModule.fecharModalColaborar();
-}
-function confirmarEnvioColaboracao() {
-    return NotesModule.confirmarEnvioColaboracao();
-}
-
-// Passaporte Cultural & Certificado (PassportModule)
-function obterLocaisVisitados() {
-    return PassportModule.obterLocaisVisitados();
-}
-function alternarCarimboPassaporte() {
-    return PassportModule.alternarCarimboPassaporte();
-}
-function atualizarEstadoBotaoCarimbo() {
-    return PassportModule.atualizarEstadoBotaoCarimbo();
-}
-function atualizarInterfacePassaporte() {
-    return PassportModule.atualizarInterfacePassaporte();
-}
-function abrirModalPassaporte() {
-    return PassportModule.abrirModalPassaporte();
-}
-function fecharModalPassaporte() {
-    return PassportModule.fecharModalPassaporte();
-}
-function exibirCertificado(roteiroChave) {
-    return PassportModule.exibirCertificado(roteiroChave);
-}
-function fecharCertificado() {
-    return PassportModule.fecharCertificado();
-}
-function compartilharCertificado() {
-    return PassportModule.compartilharCertificado();
-}
-
-// Modais Gerais, Auth & Onboarding (ModalsModule)
-function abrirSobre() {
-    return ModalsModule.abrirSobre();
-}
-function fecharSobre() {
-    return ModalsModule.fecharSobre();
-}
-function abrirModalPrivacidade() {
-    return ModalsModule.abrirModalPrivacidade();
-}
-function fecharModalPrivacidade() {
-    return ModalsModule.fecharModalPrivacidade();
-}
-function abrirModalAuth() {
-    return ModalsModule.abrirModalAuth();
-}
-function fecharModalAuth() {
-    return ModalsModule.fecharModalAuth();
-}
-function abrirConfiguracaoPerfilLocal() {
-    return ModalsModule.abrirConfiguracaoPerfilLocal();
-}
-function limparDadosLocaisMvp() {
-    return ModalsModule.limparDadosLocaisMvp();
-}
-function abrirModalOnboarding() {
-    return ModalsModule.abrirModalOnboarding();
-}
-function fecharModalOnboarding() {
-    return ModalsModule.fecharModalOnboarding();
-}
-function salvarOnboardingPerfil() {
-    return ModalsModule.salvarOnboardingPerfil();
-}
-
-// Painel da Curadoria (DashboardModule)
-function abrirDashboardCuradoria() {
-    return DashboardModule.abrirDashboardCuradoria();
-}
-function abrirModalDashboardCuradoria() {
-    return DashboardModule.abrirModalDashboardCuradoria();
-}
-function fecharDashboardCuradoria() {
-    return DashboardModule.fecharDashboardCuradoria();
-}
-function filtrarDashboard(tipo) {
-    return DashboardModule.filtrarDashboard(tipo);
-}
-function renderizarGraficosDashboard() {
-    return DashboardModule.renderizarGraficosDashboard();
-}
-
-// Gestos Touch (GesturesModule)
-function inicializarGestosBottomSheet() {
-    return GesturesModule.inicializarGestosBottomSheet();
 }

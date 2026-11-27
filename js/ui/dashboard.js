@@ -1,272 +1,500 @@
-// Módulo Desacoplado: Painel de Inteligência da Curadoria (Dashboard Analítico)
-// Projeto: Recife: Museu a Céu Aberto (untangle-codebase + unslop)
+// Painel de Curadoria e Mini-CMS (Métricas Reais Segmentadas, Moderação e Acervo)
+// Projeto: Recife: Museu a Céu Aberto (MCA)
 
-const DashboardModule = (() => {
-    let filtroDashboardAtual = 'todos'; // 'todos' | 'morador' | 'turista'
-    let cacheMetricasNuvem = null;
+const DashboardModule = {
+    segmentoAtivo: 'todos',
+    abaAtiva: 'metricas',
+    cacheMetricasNuvem: null,
+    cacheColaboracoes: [],
 
-    function abrirDashboardCuradoria() {
-        fetch('/api/curadoria', { credentials: 'same-origin' })
-            .then(response => {
-                if (response.status === 403) throw new Error('Forbidden');
-                return response.json();
-            })
-            .then(() => abrirModalDashboardCuradoria())
-            .catch(() => fecharDashboardCuradoria());
-    }
+    isAmbienteLocalhost() {
+        if (typeof window === 'undefined' || !window.location) return false;
+        const h = window.location.hostname;
+        return h === 'localhost' || h === '127.0.0.1';
+    },
 
-    function abrirModalDashboardCuradoria() {
-        const modal = document.getElementById('modal-dashboard-curadoria');
-        if (!modal) return;
-        renderizarGraficosDashboard();
-        carregarMetricasNuvem();
-        modal.classList.remove('hidden');
-        if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.classList.contains('is-open')) {
-            toggleMenu();
-        }
-    }
+    async abrirDashboardCuradoria() {
+        const curadorSupabase = typeof syncManager !== 'undefined' && typeof syncManager.isCurador === 'function' && syncManager.isCurador();
 
-    async function carregarMetricasNuvem() {
-        if (typeof apiClient !== 'undefined' && apiClient.backendUrl) {
+        if (!curadorSupabase) {
+            if (!this.isAmbienteLocalhost()) {
+                alert('Painel restrito a curadores autenticados. Entre com sua conta de curadoria no menu lateral.');
+                if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.abrirModalAuth === 'function') {
+                    ModalsModule.abrirModalAuth();
+                }
+                return;
+            }
+
+            const pin = prompt('Digite o PIN da Curadoria (ambiente local):');
+            if (!pin) return;
+
             try {
-                const metricas = await apiClient.obterMetricasCuradoria();
-                if (metricas && Array.isArray(metricas.rankingPois) && metricas.rankingPois.length > 0) {
-                    cacheMetricasNuvem = metricas;
-                    renderizarGraficosDashboard();
-                }
-            } catch (e) {
-                console.warn('[Dashboard] Recorrendo à telemetria local:', e);
-            }
-        }
-    }
-
-    function fecharDashboardCuradoria() {
-        const modal = document.getElementById('modal-dashboard-curadoria');
-        if (modal) modal.classList.add('hidden');
-    }
-
-    function filtrarDashboard(tipo) {
-        filtroDashboardAtual = tipo;
-        ['todos', 'morador', 'turista'].forEach(t => {
-            const btn = document.getElementById(`btn-dash-${t}`);
-            if (!btn) return;
-            if (t === tipo) {
-                btn.className = "h-7 px-3 rounded-md text-xs font-medium bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150";
-            } else {
-                btn.className = "h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150";
-            }
-        });
-        renderizarGraficosDashboard();
-    }
-
-    function correspondeAoFiltroLocal() {
-        if (filtroDashboardAtual === 'todos') return true;
-        if (typeof syncManager === 'undefined') return false;
-        if (filtroDashboardAtual === 'morador') return syncManager.isMorador();
-        if (filtroDashboardAtual === 'turista') return syncManager.isTurista();
-        return true;
-    }
-
-    function renderizarGraficosDashboard() {
-        const listaAcessos = document.getElementById('dash-ranking-acessos');
-        const listaDwell = document.getElementById('dash-ranking-dwell');
-        const totalAcessosEl = document.getElementById('dash-total-acessos');
-        const totalDwellEl = document.getElementById('dash-total-dwell');
-        const fonteLabel = document.getElementById('dash-fonte-label');
-        const escopoLabel = document.getElementById('dash-escopo-label');
-        const notaLabel = document.getElementById('dash-nota-agregacao');
-        const totalAcessosLabel = document.getElementById('dash-total-acessos-label');
-        if (!listaAcessos || !listaDwell) return;
-
-        // Se houver métricas agregadas da nuvem (Supabase Views)
-        if (cacheMetricasNuvem && Array.isArray(cacheMetricasNuvem.rankingPois)) {
-            const poisNuvem = cacheMetricasNuvem.rankingPois;
-            const totalAcessosNuvem = poisNuvem.reduce((acc, p) => acc + (p.total_visualizacoes || 0), 0);
-
-            if (totalAcessosNuvem > 0) {
-                if (fonteLabel) fonteLabel.innerText = "Nuvem (Supabase)";
-                if (escopoLabel) escopoLabel.innerText = "Consolidado da Cidade";
-                if (totalAcessosLabel) totalAcessosLabel.innerText = "Visualizações Totais";
-                if (notaLabel) {
-                    notaLabel.innerText = "Métricas em tempo real agregadas entre todos os visitantes via PostgreSQL Views no Supabase.";
-                }
-
-                let fator = 1.0;
-                if (filtroDashboardAtual !== 'todos' && Array.isArray(cacheMetricasNuvem.perfilVisitantes)) {
-                    const perfis = cacheMetricasNuvem.perfilVisitantes;
-                    const totalGeral = perfis.reduce((s, r) => s + Number(r.total_eventos || 0), 0);
-                    if (totalGeral > 0) {
-                        if (filtroDashboardAtual === 'morador') {
-                            const rM = perfis.find(r => r.segmento === 'morador');
-                            fator = rM ? (Number(rM.total_eventos) / totalGeral) : 0.5;
-                        } else if (filtroDashboardAtual === 'turista') {
-                            const rT = perfis.filter(r => r.segmento.includes('turista'));
-                            const somaT = rT.reduce((s, r) => s + Number(r.total_eventos || 0), 0);
-                            fator = somaT > 0 ? (somaT / totalGeral) : 0.5;
-                        }
-                    }
-                }
-
-                // 1. Ranking de Acessos da Nuvem
-                const rankingA = poisNuvem
-                    .map(p => ({
-                        id: p.poi_id,
-                        titulo: p.titulo,
-                        acessos: Math.max(0, Math.round((p.total_visualizacoes || 0) * fator))
-                    }))
-                    .sort((a, b) => b.acessos - a.acessos);
-
-                const maxA = rankingA[0]?.acessos || 1;
-                let htmlA = '';
-                rankingA.slice(0, 5).forEach((item, idx) => {
-                    const pct = item.acessos > 0 ? Math.round((item.acessos / maxA) * 100) : 0;
-                    htmlA += `
-                        <div>
-                            <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
-                                <span class="font-medium text-ink truncate">${idx + 1}. ${item.titulo}</span>
-                                <span class="font-mono text-ink-secondary tabular-nums shrink-0">${item.acessos}</span>
-                            </div>
-                            <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-carmim h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
-                            </div>
-                        </div>
-                    `;
+                const res = await fetch('/api/curadoria', {
+                    headers: { 'Authorization': `Bearer ${pin.trim()}` }
                 });
-                listaAcessos.innerHTML = htmlA;
-                if (totalAcessosEl) {
-                    const somaAcessos = rankingA.reduce((s, i) => s + i.acessos, 0);
-                    totalAcessosEl.innerText = String(somaAcessos);
+                if (!res.ok) {
+                    alert('PIN incorreto ou endpoint /api/curadoria indisponível.');
+                    return;
                 }
-
-                // 2. Ranking de Permanência (Dwell) da Nuvem
-                const rankingD = poisNuvem
-                    .map(p => ({
-                        id: p.poi_id,
-                        titulo: p.titulo,
-                        minutos: Math.round(((p.tempo_total_permanencia_segundos || 0) * fator) / 60)
-                    }))
-                    .sort((a, b) => b.minutos - a.minutos);
-
-                const maxD = rankingD[0]?.minutos || 1;
-                let htmlD = '';
-                rankingD.slice(0, 5).forEach((item, idx) => {
-                    const pct = item.minutos > 0 ? Math.round((item.minutos / maxD) * 100) : 0;
-                    htmlD += `
-                        <div>
-                            <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
-                                <span class="font-normal text-ink-secondary truncate">${idx + 1}. ${item.titulo}</span>
-                                <span class="font-mono text-ink-muted tabular-nums shrink-0">${item.minutos} min</span>
-                            </div>
-                            <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-ink/40 h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
-                            </div>
-                        </div>
-                    `;
-                });
-                listaDwell.innerHTML = htmlD;
-                if (totalDwellEl) {
-                    const somaMin = rankingD.reduce((s, i) => s + i.minutos, 0);
-                    totalDwellEl.innerText = `${somaMin} min`;
-                }
+            } catch (err) {
+                alert('Painel restrito a curadores autenticados.');
                 return;
             }
         }
 
-        // Modo de Contingência / Fallback Local (Sessão do Dispositivo)
-        const stats = (typeof telemetry !== 'undefined') ? telemetry.obterEstatisticas() : { acessos: {}, dwellTime: {} };
-        const listaPois = typeof obterListaPois === 'function' ? obterListaPois() : (typeof pontosDeInteresse !== 'undefined' ? pontosDeInteresse : []);
-        if (listaPois.length === 0) return;
+        const modal = document.getElementById('modal-dashboard-curadoria');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
 
-        if (fonteLabel) fonteLabel.innerText = "Apenas dispositivo";
-        if (escopoLabel) escopoLabel.innerText = "Escopo: sessão local";
-        if (totalAcessosLabel) totalAcessosLabel.innerText = "Visualizações locais";
-        if (notaLabel) {
-            notaLabel.innerText = "Estes indicadores refletem a telemetria da sessão local. Ao carregar a nuvem, serão exibidas as métricas consolidadas.";
+        this.alternarAbaCuradoria('metricas');
+        await this.carregarMetricasReais();
+        this.popularSelectPoisCms();
+    },
+
+    fecharDashboardCuradoria() {
+        const modal = document.getElementById('modal-dashboard-curadoria');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    },
+
+    alternarAbaCuradoria(aba) {
+        this.abaAtiva = aba;
+        ['metricas', 'colaboracoes', 'acervo'].forEach(nome => {
+            const btn = document.getElementById(`tab-btn-${nome}`);
+            const painel = document.getElementById(`tab-painel-${nome}`);
+            const ativo = nome === aba;
+            if (btn) {
+                btn.classList.toggle('border-carmim', ativo);
+                btn.classList.toggle('text-ink', ativo);
+                btn.classList.toggle('border-transparent', !ativo);
+                btn.classList.toggle('text-ink-muted', !ativo);
+                btn.setAttribute('aria-selected', ativo ? 'true' : 'false');
+            }
+            if (painel) {
+                painel.classList.toggle('hidden', !ativo);
+            }
+        });
+
+        if (aba === 'colaboracoes') {
+            this.carregarColaboracoesCms();
+        } else if (aba === 'acervo') {
+            this.popularSelectPoisCms();
+        }
+    },
+
+    async carregarMetricasReais() {
+        const escopoEl = document.getElementById('dash-escopo-label');
+        const fonteEl = document.getElementById('dash-fonte-label');
+        if (escopoEl) escopoEl.innerText = 'Consultando views no Supabase...';
+
+        let nuvem = null;
+        if (typeof apiClient !== 'undefined' && typeof apiClient.obterMetricasCuradoria === 'function') {
+            nuvem = await apiClient.obterMetricasCuradoria();
         }
 
-        const ativoNoFiltro = correspondeAoFiltroLocal();
+        this.cacheMetricasNuvem = nuvem;
 
-        const rankingAcessos = listaPois.map(p => {
-            const id = String(p.id);
-            const acessos = ativoNoFiltro ? (stats.acessos[id] || 0) : 0;
-            return {
-                id: p.id,
-                titulo: p.titulo,
-                acessos
-            };
-        }).sort((a, b) => b.acessos - a.acessos);
+        if (escopoEl) {
+            escopoEl.innerText = nuvem
+                ? 'Escopo: agregado global (Supabase RLS)'
+                : 'Escopo: apenas sessão local';
+        }
+        if (fonteEl) {
+            fonteEl.innerText = nuvem ? 'Supabase (views seguras)' : 'Apenas dispositivo';
+        }
 
-        const totalAcessosReal = rankingAcessos.reduce((soma, item) => soma + item.acessos, 0);
-        const maxAcessos = rankingAcessos[0]?.acessos || 1;
+        this.renderizarGraficosDashboard();
+    },
 
-        let htmlA = '';
-        rankingAcessos.slice(0, 5).forEach((item, idx) => {
-            const pct = item.acessos > 0 ? Math.round((item.acessos / maxAcessos) * 100) : 0;
-            htmlA += `
-                <div>
-                    <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
-                        <span class="font-medium text-ink truncate">${idx + 1}. ${item.titulo}</span>
-                        <span class="font-mono text-ink-secondary tabular-nums shrink-0">${item.acessos}</span>
-                    </div>
-                    <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
-                        <div class="bg-carmim h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
-                    </div>
-                </div>
-            `;
+    obterPoisCatalogo() {
+        if (typeof store !== 'undefined' && Array.isArray(store.state?.pois) && store.state.pois.length > 0) {
+            return store.state.pois;
+        }
+        return typeof pois !== 'undefined' && Array.isArray(pois) ? pois : [];
+    },
+
+    filtrarDashboard(segmento) {
+        this.segmentoAtivo = segmento || 'todos';
+        ['todos', 'morador', 'turista'].forEach(seg => {
+            const btn = document.getElementById(`btn-dash-${seg}`);
+            if (!btn) return;
+            const ativo = seg === this.segmentoAtivo;
+            btn.className = ativo
+                ? 'h-7 px-3 rounded-md text-xs font-medium bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150'
+                : 'h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150';
         });
-        listaAcessos.innerHTML = htmlA;
-        if (totalAcessosEl) totalAcessosEl.innerText = String(totalAcessosReal);
+        this.renderizarGraficosDashboard();
+    },
 
-        const rankingDwell = listaPois.map(p => {
-            const id = String(p.id);
-            const msBase = ativoNoFiltro ? (stats.dwellTime[id] || 0) : 0;
-            const minutos = Math.round(msBase / 60000);
-            return {
-                id: p.id,
-                titulo: p.titulo,
-                minutos
+    agregarMetricasSegmento(linhasSegmento) {
+        const mapa = new Map();
+        linhasSegmento.forEach(row => {
+            if (this.segmentoAtivo === 'morador' && row.segmento !== 'morador') return;
+            if (this.segmentoAtivo === 'turista' && row.segmento !== 'turista_nacional' && row.segmento !== 'turista_internacional') return;
+
+            const atual = mapa.get(row.poi_id) || {
+                poi_id: row.poi_id,
+                titulo: row.titulo,
+                total_visualizacoes: 0,
+                total_audio_plays: 0,
+                total_visitas_fisicas: 0,
+                tempo_total_permanencia_segundos: 0
             };
-        }).sort((a, b) => b.minutos - a.minutos);
 
-        const maxDwell = rankingDwell[0]?.minutos || 1;
-        let htmlD = '';
-        rankingDwell.slice(0, 5).forEach((item, idx) => {
-            const pct = item.minutos > 0 ? Math.round((item.minutos / maxDwell) * 100) : 0;
-            htmlD += `
-                <div>
-                    <div class="flex justify-between items-baseline gap-2 text-xs mb-1">
-                        <span class="font-normal text-ink-secondary truncate">${idx + 1}. ${item.titulo}</span>
-                        <span class="font-mono text-ink-muted tabular-nums shrink-0">${item.minutos} min</span>
-                    </div>
-                    <div class="w-full bg-paper-raised h-1.5 rounded-full overflow-hidden">
-                        <div class="bg-ink/40 h-full rounded-full transition-[width] duration-300 ease-editorial" style="width: ${pct}%"></div>
-                    </div>
-                </div>
-            `;
+            atual.total_visualizacoes += Number(row.total_visualizacoes || 0);
+            atual.total_audio_plays += Number(row.total_audio_plays || 0);
+            atual.total_visitas_fisicas += Number(row.total_visitas_fisicas || 0);
+            atual.tempo_total_permanencia_segundos += Number(row.tempo_total_permanencia_segundos || 0);
+            mapa.set(row.poi_id, atual);
         });
-        listaDwell.innerHTML = htmlD;
+        return Array.from(mapa.values());
+    },
 
-        const totalDwellMinutos = ativoNoFiltro
-            ? listaPois.reduce((soma, p) => soma + ((stats.dwellTime[String(p.id)] || 0) / 60000), 0)
-            : 0;
-        if (totalDwellEl) {
-            totalDwellEl.innerText = `${Math.round(totalDwellMinutos)} min`;
+    renderizarListaBarras(container, lista, campo, sufixo, corClasse) {
+        if (!container) return;
+        container.innerHTML = '';
+
+        if (lista.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'text-xs text-ink-muted py-2';
+            p.textContent = 'Sem registros para o segmento selecionado.';
+            container.appendChild(p);
+            return;
+        }
+
+        const maximo = Math.max(...lista.map(r => Number(r[campo] || 0)), 1);
+        lista.forEach(item => {
+            const valor = Math.round(Number(item[campo] || 0));
+            const row = document.createElement('div');
+            row.className = 'space-y-1';
+
+            const head = document.createElement('div');
+            head.className = 'flex items-center justify-between text-xs gap-2';
+
+            const titulo = document.createElement('span');
+            titulo.className = 'font-medium text-ink truncate';
+            titulo.textContent = item.titulo || `POI #${item.poi_id}`;
+
+            const stat = document.createElement('span');
+            stat.className = 'font-mono text-[11px] tabular-nums text-ink-secondary shrink-0';
+            stat.textContent = `${valor}${sufixo}`;
+
+            head.appendChild(titulo);
+            head.appendChild(stat);
+
+            const track = document.createElement('div');
+            track.className = 'h-1.5 bg-paper-raised rounded-full overflow-hidden';
+
+            const fill = document.createElement('div');
+            fill.className = `h-full ${corClasse} rounded-full`;
+            fill.style.width = `${Math.max(4, Math.round((valor / maximo) * 100))}%`;
+
+            track.appendChild(fill);
+            row.appendChild(head);
+            row.appendChild(track);
+            container.appendChild(row);
+        });
+    },
+
+    renderizarGraficosDashboard() {
+        const totalAcessosEl = document.getElementById('dash-total-acessos');
+        const totalDwellEl = document.getElementById('dash-total-dwell');
+        const totalAudiosEl = document.getElementById('dash-total-audios');
+        const totalVisitasEl = document.getElementById('dash-total-visitas');
+        const acessosContainer = document.getElementById('dash-ranking-acessos');
+        const dwellContainer = document.getElementById('dash-ranking-dwell');
+        const buscasContainer = document.getElementById('dash-buscas-sem-resultado');
+
+        const chartMorador = document.getElementById('chart-moradores');
+        const chartTurista = document.getElementById('chart-turistas');
+        const pctMoradorEl = document.getElementById('dash-moradores-pct');
+        const pctTuristaEl = document.getElementById('dash-turistas-pct');
+
+        const nuvem = this.cacheMetricasNuvem;
+        const segmentos = Array.isArray(nuvem?.metricasPorSegmento) ? nuvem.metricasPorSegmento : [];
+        const rankingFallback = Array.isArray(nuvem?.rankingPois) ? nuvem.rankingPois : [];
+        const perfis = Array.isArray(nuvem?.perfilVisitantes) ? nuvem.perfilVisitantes : [];
+        const buscas = Array.isArray(nuvem?.buscasSemResultado) ? nuvem.buscasSemResultado : [];
+
+        // Sumário real de perfil inferido (alinhado às colunas da view vw_perfil_visitantes)
+        let somaMorador = 0;
+        let somaTurista = 0;
+        perfis.forEach(p => {
+            const segmentoNome = p.segmento || p.tipo_visitante || '';
+            const qtd = Number(p.total_eventos ?? p.total_visitantes ?? 0);
+            if (segmentoNome === 'morador') somaMorador += qtd;
+            else if (segmentoNome === 'turista_nacional' || segmentoNome === 'turista_internacional') somaTurista += qtd;
+        });
+
+        const totalClassificados = somaMorador + somaTurista;
+        const pctM = totalClassificados > 0 ? Math.round((somaMorador / totalClassificados) * 100) : 0;
+        const pctT = totalClassificados > 0 ? Math.round((somaTurista / totalClassificados) * 100) : 0;
+
+        if (chartMorador) chartMorador.style.width = `${pctM}%`;
+        if (chartTurista) chartTurista.style.width = `${pctT}%`;
+        if (pctMoradorEl) pctMoradorEl.innerText = totalClassificados > 0 ? `${pctM}% (${somaMorador})` : 'Sem amostras';
+        if (pctTuristaEl) pctTuristaEl.innerText = totalClassificados > 0 ? `${pctT}% (${somaTurista})` : 'Sem amostras';
+
+        // Agrega métricas reais conforme segmento selecionado (sem multiplicador sintético)
+        const linhas = segmentos.length > 0
+            ? this.agregarMetricasSegmento(segmentos)
+            : (this.segmentoAtivo === 'todos' ? rankingFallback : []);
+
+        const totalViews = linhas.reduce((acc, r) => acc + Number(r.total_visualizacoes || 0), 0);
+        const totalSegs = linhas.reduce((acc, r) => acc + Number(r.tempo_total_permanencia_segundos || 0), 0);
+        const totalAudios = linhas.reduce((acc, r) => acc + Number(r.total_audio_plays || 0), 0);
+        const totalVisitas = linhas.reduce((acc, r) => acc + Number(r.total_visitas_fisicas || 0), 0);
+
+        if (totalAcessosEl) totalAcessosEl.innerText = String(totalViews);
+        if (totalDwellEl) totalDwellEl.innerText = `${Math.round(totalSegs / 60)} min`;
+        if (totalAudiosEl) totalAudiosEl.innerText = String(totalAudios);
+        if (totalVisitasEl) totalVisitasEl.innerText = String(totalVisitas);
+
+        const topAcessos = linhas.slice().sort((a, b) => b.total_visualizacoes - a.total_visualizacoes);
+        const topDwell = linhas.slice().sort((a, b) => b.tempo_total_permanencia_segundos - a.tempo_total_permanencia_segundos);
+
+        this.renderizarListaBarras(acessosContainer, topAcessos, 'total_visualizacoes', ' views', 'bg-carmim');
+        this.renderizarListaBarras(dwellContainer, topDwell, 'tempo_total_permanencia_segundos', 's', 'bg-ink/70');
+
+        if (buscasContainer) {
+            buscasContainer.innerHTML = '';
+            if (buscas.length === 0) {
+                const vazioB = document.createElement('p');
+                vazioB.className = 'text-xs text-ink-muted';
+                vazioB.textContent = 'Nenhuma busca sem resultados registrada.';
+                buscasContainer.appendChild(vazioB);
+            } else {
+                buscas.forEach(b => {
+                    const chip = document.createElement('span');
+                    chip.className = 'inline-flex items-center gap-1 px-2 py-1 rounded bg-paper-raised border border-ink/10 text-xs text-ink-secondary';
+                    const termo = b.termo || b.termo_normalizado || '';
+                    const total = Number(b.total_buscas ?? b.total_ocorrencias ?? 0);
+                    chip.textContent = `"${termo}" (${total})`;
+                    buscasContainer.appendChild(chip);
+                });
+            }
+        }
+    },
+
+    exportarDadosAnonimosJSON() {
+        const pacote = {
+            exportado_em: new Date().toISOString(),
+            segmento_ativo: this.segmentoAtivo,
+            catalogo_total_pois: this.obterPoisCatalogo().length,
+            metricas_nuvem: this.cacheMetricasNuvem || null
+        };
+        const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `recife-mca-metricas-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    },
+
+    async carregarColaboracoesCms(filtroStatus = '') {
+        const container = document.getElementById('cms-colaboracoes-lista');
+        if (!container) return;
+
+        container.innerHTML = '<p class="text-xs text-ink-muted py-4">Carregando colaborações...</p>';
+        const lista = typeof apiClient !== 'undefined' && apiClient.listarColaboracoes
+            ? await apiClient.listarColaboracoes(filtroStatus || null)
+            : [];
+
+        this.cacheColaboracoes = Array.isArray(lista) ? lista : [];
+        container.innerHTML = '';
+
+        if (this.cacheColaboracoes.length === 0) {
+            const p = document.createElement('p');
+            p.className = 'text-xs text-ink-muted py-4';
+            p.textContent = 'Nenhuma colaboração encontrada para o filtro selecionado.';
+            container.appendChild(p);
+            return;
+        }
+
+        this.cacheColaboracoes.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-xl border border-ink/10 bg-paper space-y-2';
+
+            const topo = document.createElement('div');
+            topo.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
+
+            const infoAutor = document.createElement('span');
+            infoAutor.className = 'font-medium text-ink';
+            const nomePoi = item.pois?.titulo_pt || (item.poi_id ? `POI #${item.poi_id}` : 'Acervo Geral');
+            infoAutor.textContent = `${item.nome_autor || 'Anônimo'} · ${nomePoi} (${item.tipo_contribuicao || 'Outro'})`;
+
+            const badgeStatus = document.createElement('span');
+            badgeStatus.className = 'px-2 py-0.5 rounded font-mono text-[10px] uppercase border border-ink/15 bg-paper-raised text-ink-secondary';
+            badgeStatus.textContent = item.status || 'pendente';
+
+            topo.appendChild(infoAutor);
+            topo.appendChild(badgeStatus);
+
+            const relatoEl = document.createElement('p');
+            relatoEl.className = 'text-xs text-ink-secondary leading-relaxed whitespace-pre-line';
+            relatoEl.textContent = item.relato || '';
+
+            const acoes = document.createElement('div');
+            acoes.className = 'flex flex-wrap items-center gap-2 pt-1';
+
+            const inputNotas = document.createElement('input');
+            inputNotas.type = 'text';
+            inputNotas.value = item.notas_curador || '';
+            inputNotas.placeholder = 'Nota interna de curadoria...';
+            inputNotas.className = 'flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-ink/15 bg-paper-card text-xs text-ink';
+
+            const criarBotaoStatus = (label, statusAlvo, classeExtra) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = label;
+                btn.className = `h-8 px-2.5 rounded-lg text-xs font-medium ${classeExtra}`;
+                btn.onclick = () => this.moderarColaboracaoCms(item.id, statusAlvo, inputNotas.value);
+                return btn;
+            };
+
+            acoes.appendChild(inputNotas);
+            acoes.appendChild(criarBotaoStatus('Aprovar', 'aprovado', 'bg-moss text-white'));
+            acoes.appendChild(criarBotaoStatus('Analisar', 'em_analise', 'bg-paper-raised text-ink border border-ink/15'));
+            acoes.appendChild(criarBotaoStatus('Rejeitar', 'rejeitado', 'bg-terracotta/10 text-terracotta border border-terracotta/30'));
+
+            card.appendChild(topo);
+            card.appendChild(relatoEl);
+            if (item.email_contato) {
+                const emailEl = document.createElement('p');
+                emailEl.className = 'text-[11px] font-mono text-ink-muted';
+                emailEl.textContent = `Contato: ${item.email_contato}`;
+                card.appendChild(emailEl);
+            }
+            card.appendChild(acoes);
+            container.appendChild(card);
+        });
+    },
+
+    async moderarColaboracaoCms(id, status, notas) {
+        if (typeof apiClient === 'undefined' || !apiClient.atualizarColaboracao) return;
+        const ok = await apiClient.atualizarColaboracao(id, status, notas);
+        if (ok) {
+            await this.carregarColaboracoesCms();
+        } else {
+            alert('Falha ao atualizar status da colaboração.');
+        }
+    },
+
+    popularSelectPoisCms() {
+        const select = document.getElementById('cms-poi-select');
+        if (!select) return;
+
+        const lista = this.obterPoisCatalogo().slice().sort((a, b) => a.id - b.id);
+        select.innerHTML = '';
+
+        lista.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = String(p.id);
+            opt.textContent = `#${p.id} - ${p.titulo}`;
+            select.appendChild(opt);
+        });
+
+        const idInicial = (typeof openedPoi !== 'undefined' && openedPoi?.id) ? openedPoi.id : (lista[0]?.id || null);
+        if (idInicial) {
+            select.value = String(idInicial);
+            this.selecionarPoiCms(idInicial);
+        }
+    },
+
+    selecionarPoiCms(poiId) {
+        const idNum = parseInt(poiId, 10);
+        const poi = this.obterPoisCatalogo().find(p => p.id === idNum);
+        if (!poi) return;
+
+        const tituloEl = document.getElementById('cms-poi-titulo');
+        const catEl = document.getElementById('cms-poi-categoria');
+        const descEl = document.getElementById('cms-poi-descricao');
+        const obsEl = document.getElementById('cms-poi-observacao');
+        const galeriaEl = document.getElementById('cms-poi-fotos-atuais');
+
+        if (tituloEl) tituloEl.value = poi.titulo || '';
+        if (catEl) catEl.value = poi.categoria || '';
+        if (descEl) descEl.value = poi.descricao || '';
+        if (obsEl) obsEl.value = poi.observacao || '';
+
+        if (galeriaEl) {
+            const fotos = Array.isArray(poi.imagem) ? poi.imagem : [];
+            galeriaEl.textContent = fotos.length > 0
+                ? `${fotos.length} imagem(ns): ${fotos.join(' | ')}`
+                : 'Nenhuma fotografia cadastrada para este ponto.';
+        }
+    },
+
+    async salvarEdicaoPoiCms() {
+        const select = document.getElementById('cms-poi-select');
+        const tituloEl = document.getElementById('cms-poi-titulo');
+        const catEl = document.getElementById('cms-poi-categoria');
+        const descEl = document.getElementById('cms-poi-descricao');
+        const obsEl = document.getElementById('cms-poi-observacao');
+        const feedback = document.getElementById('cms-poi-feedback');
+
+        if (!select || !select.value || typeof apiClient === 'undefined' || !apiClient.salvarPoiCms) return;
+        if (feedback) feedback.textContent = 'Salvando alterações no Supabase...';
+
+        const ok = await apiClient.salvarPoiCms({
+            id: select.value,
+            titulo: tituloEl?.value || '',
+            categoria: catEl?.value || '',
+            descricao: descEl?.value || '',
+            observacao: obsEl?.value || ''
+        });
+
+        if (feedback) {
+            feedback.textContent = ok
+                ? 'Alterações publicadas e recarregadas do Supabase.'
+                : 'Falha ao salvar alterações (verifique sua permissão de curador).';
+        }
+    },
+
+    async enviarFotoStorageCms() {
+        const select = document.getElementById('cms-poi-select');
+        const fileInput = document.getElementById('cms-foto-file');
+        const legendaInput = document.getElementById('cms-foto-legenda');
+        const creditoInput = document.getElementById('cms-foto-credito');
+        const feedback = document.getElementById('cms-foto-feedback');
+
+        const file = fileInput?.files?.[0];
+        if (!select?.value || !file) {
+            if (feedback) feedback.textContent = 'Selecione um POI e um arquivo de imagem antes de enviar.';
+            return;
+        }
+
+        if (feedback) feedback.textContent = 'Enviando imagem para o bucket acervo-mca...';
+
+        const res = await apiClient.uploadImagemAcervo(
+            select.value,
+            file,
+            legendaInput?.value || '',
+            creditoInput?.value || ''
+        );
+
+        if (res.ok) {
+            if (feedback) feedback.textContent = `Upload concluído para acervo-mca: ${res.url}`;
+            if (fileInput) fileInput.value = '';
+            if (legendaInput) legendaInput.value = '';
+            if (creditoInput) creditoInput.value = '';
+            this.selecionarPoiCms(select.value);
+        } else if (feedback) {
+            feedback.textContent = `Erro no upload: ${res.erro || 'falha desconhecida'}`;
         }
     }
+};
 
-    return {
-        abrirDashboardCuradoria,
-        abrirModalDashboardCuradoria,
-        fecharDashboardCuradoria,
-        filtrarDashboard,
-        renderizarGraficosDashboard
-    };
-})();
-
-// Exportações globais para compatibilidade retroativa
 window.DashboardModule = DashboardModule;
-window.abrirDashboardCuradoria = DashboardModule.abrirDashboardCuradoria;
-window.abrirModalDashboardCuradoria = DashboardModule.abrirModalDashboardCuradoria;
-window.fecharDashboardCuradoria = DashboardModule.fecharDashboardCuradoria;
-window.filtrarDashboard = DashboardModule.filtrarDashboard;
-window.renderizarGraficosDashboard = DashboardModule.renderizarGraficosDashboard;
+window.abrirDashboardCuradoria = () => DashboardModule.abrirDashboardCuradoria();
+window.fecharDashboardCuradoria = () => DashboardModule.fecharDashboardCuradoria();
+window.filtrarDashboard = (seg) => DashboardModule.filtrarDashboard(seg);
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = DashboardModule;
+}

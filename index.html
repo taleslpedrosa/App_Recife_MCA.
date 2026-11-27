@@ -2,25 +2,29 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Cartografia histórica interativa do Recife. Explore monumentos, igrejas, praças e roteiros culturais a pé.">
     <meta name="theme-color" content="#881337">
 
-    <!-- Open Graph -->
+    <!-- Open Graph & Social Cards -->
     <meta property="og:title" content="Recife: Museu a Céu Aberto">
-    <meta property="og:description" content="Cartografia histórica interativa e passaporte cultural do Recife.">
+    <meta property="og:description" content="Cartografia histórica interativa, roteiros a pé e passaporte cultural do Recife.">
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="Recife: Museu a Céu Aberto">
+    <meta property="og:image" content="imagens/Torre_Malakoff.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Recife: Museu a Céu Aberto">
+    <meta name="twitter:description" content="Explore 51 monumentos e roteiros culturais do Recife com audioguia e modo offline.">
+    <meta name="twitter:image" content="imagens/Torre_Malakoff.jpg">
 
-    <!-- Content Security Policy (CSP) -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co https://docs.google.com https://*.googleusercontent.com https://*.openstreetmap.fr https://tile.openstreetmap.org;" />
+    <!-- Content Security Policy (CSP) estrita sem unsafe-inline para scripts -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co https://docs.google.com https://*.googleusercontent.com https://*.openstreetmap.fr https://tile.openstreetmap.org https://router.project-osrm.org https://server.arcgisonline.com;" />
 
     <title>Recife: Museu a Céu Aberto</title>
 
-    <!-- Tipografia Editorial & Ícones Lineares -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,350,0,0&display=swap" />
+    <!-- Tipografia Editorial & Ícones Lineares Locais (100% Offline) -->
+    <link rel="stylesheet" href="vendor/fonts/fonts.css" />
 
     <!-- CSS & Leaflet -->
     <link rel="stylesheet" href="css/tailwind.generated.css">
@@ -43,7 +47,7 @@
         </div>
 
         <div class="flex items-center gap-2">
-            <button onclick="toggleMenu()" aria-label="Abrir Catálogo" class="h-9 px-4 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-[13px] font-medium flex items-center gap-2 transition-colors duration-150 ease-editorial active:scale-[0.98]">
+            <button type="button" data-click="toggleMenu" aria-label="Abrir Catálogo" class="h-9 px-4 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-[13px] font-medium flex items-center gap-2 transition-colors duration-150 ease-editorial active:scale-[0.98]">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
                 <span data-i18n="catalogoTitulo">Catálogo</span>
             </button>
@@ -51,13 +55,43 @@
     </header>
 
     <!-- Assinatura Cartográfica: Contador de Acervo em Mono Tabular -->
-    <div id="contador-resultados" class="fixed top-[72px] left-4 z-[1000] h-8 px-3 rounded-lg bg-paper-card border border-ink/10 text-ink-secondary font-mono text-xs tabular-nums flex items-center gap-2 shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-colors duration-150 ease-editorial">
+    <div id="contador-resultados" aria-live="polite" class="fixed top-[72px] left-4 z-[1000] h-8 px-3 rounded-lg bg-paper-card border border-ink/10 text-ink-secondary font-mono text-xs tabular-nums flex items-center gap-2 shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-colors duration-150 ease-editorial">
         <span class="w-1.5 h-1.5 rounded-full bg-carmim shrink-0" aria-hidden="true"></span>
         <span>Carregando acervo</span>
     </div>
 
+    <!-- Legenda Cartográfica Recolhível (Acessível CVD) -->
+    <div class="fixed top-[110px] left-4 z-[1000]">
+        <button id="btn-toggle-legend" type="button" data-click="alternarLegendaMapa" aria-expanded="false" aria-controls="map-legend-panel" class="h-7 px-2.5 rounded-md bg-paper-card/95 border border-ink/10 text-ink-secondary hover:text-ink font-mono text-[11px] flex items-center gap-1 shadow-[0_1px_2px_rgba(31,27,22,0.05)]">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">legend_toggle</span>
+            <span>Legenda</span>
+        </button>
+        <div id="map-legend-panel" class="hidden mt-1.5 p-2.5 rounded-lg bg-paper-card/95 backdrop-blur-sm border border-ink/15 shadow-[0_4px_14px_rgba(31,27,22,0.1)] text-[11px] text-ink-secondary space-y-1.5 min-w-[178px]">
+            <div class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full bg-carmim border border-paper-card inline-block shrink-0" aria-hidden="true"></span>
+                <span>Marco não visitado</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-3.5 h-3.5 rounded-full bg-moss text-white text-[9px] font-bold flex items-center justify-center shrink-0" aria-hidden="true">✓</span>
+                <span>Carimbado no passaporte</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-4 h-0.5 bg-carmim inline-block shrink-0" aria-hidden="true"></span>
+                <span>Origens / Rota ativa</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-4 h-0.5 bg-[#1d4ed8] inline-block shrink-0" aria-hidden="true"></span>
+                <span>Recife Sagrado</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-4 border-t-2 border-dashed border-ink inline-block shrink-0" aria-hidden="true"></span>
+                <span>Caminhada pelas ruas</span>
+            </div>
+        </div>
+    </div>
+
     <!-- Botão de Saída do Modo Roteiro -->
-    <button id="btn-limpar-rota" onclick="limparRota()" aria-label="Limpar roteiro e retornar ao mapa geral" class="hidden fixed top-[72px] left-1/2 -translate-x-1/2 h-9 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium shadow-[0_8px_24px_rgba(31,27,22,0.12)] z-[2000] flex items-center gap-2 transition-[background-color,transform] duration-150 ease-editorial active:scale-[0.98]">
+    <button id="btn-limpar-rota" type="button" data-click="limparRota" aria-label="Limpar roteiro e retornar ao mapa geral" class="hidden fixed top-[72px] left-1/2 -translate-x-1/2 h-9 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium shadow-[0_8px_24px_rgba(31,27,22,0.12)] z-[2000] flex items-center gap-2 transition-[background-color,transform] duration-150 ease-editorial active:scale-[0.98]">
         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
         <span data-i18n="sairRota">Sair da rota</span>
     </button>
@@ -68,26 +102,43 @@
         <span class="material-symbols-outlined text-[16px] text-ink-secondary">navigation</span>
     </div>
 
+    <!-- Botão Explícito de Permissão e Centralização GPS -->
+    <button id="btn-minha-localizacao" type="button" data-click="solicitarPermissaoGps" data-arg="true" aria-label="Ativar ou centralizar GPS" class="fixed bottom-28 right-4 z-[1000] h-10 px-3 rounded-lg bg-paper-card hover:bg-paper-raised border border-ink/15 text-ink text-xs font-medium shadow-[0_1px_2px_rgba(31,27,22,0.08)] flex items-center gap-1.5 transition-colors duration-150">
+        <span id="ico-minha-localizacao" class="material-symbols-outlined text-[17px]" aria-hidden="true">my_location</span>
+        <span id="txt-minha-localizacao" data-i18n="minhaLocalizacao">Ativar GPS</span>
+    </button>
+
+    <!-- Banner Flutuante de Rota Pedestre / Circuito Ativo -->
+    <div id="rota-status-banner" aria-live="polite" class="hidden fixed bottom-5 left-4 right-20 sm:right-auto sm:max-w-md z-[1000] px-3.5 py-2.5 rounded-xl bg-paper-card/95 backdrop-blur-sm border border-ink/15 shadow-[0_6px_20px_rgba(31,27,22,0.12)] flex items-center justify-between gap-3">
+        <div class="min-w-0">
+            <p id="rota-status-titulo" class="text-xs font-medium text-ink truncate"></p>
+            <p id="rota-status-detalhe" class="font-mono text-[11px] text-ink-secondary truncate"></p>
+        </div>
+        <button type="button" data-click="limparRota" aria-label="Encerrar rota" class="shrink-0 h-8 w-8 rounded-lg hover:bg-paper-raised text-ink-muted hover:text-ink flex items-center justify-center transition-colors duration-150">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+        </button>
+    </div>
+
     <!-- Mapa Cartográfico (Momento Principal) -->
     <div id="map"></div>
 
     <!-- Backdrop do Menu Lateral -->
-    <div id="menu-backdrop" onclick="toggleMenu()" class="hidden fixed inset-0 bg-ink/25 z-[2500] transition-opacity duration-200 ease-editorial"></div>
+    <div id="menu-backdrop" data-click="toggleMenu" class="hidden fixed inset-0 bg-ink/25 z-[2500] transition-opacity duration-200 ease-editorial"></div>
 
     <!-- Menu Lateral (Catálogo, Filtros e Roteiros) -->
-    <aside id="side-menu" class="flex flex-col p-6 overflow-y-auto hide-scroll" aria-label="Catálogo e filtros">
+    <aside id="side-menu" class="flex flex-col p-6 overflow-y-auto hide-scroll" aria-label="Catálogo e filtros" aria-hidden="true" inert>
 
         <!-- Topo do Catálogo -->
         <div class="flex items-center justify-between pb-4 mb-6 border-b border-ink/10">
             <h2 class="font-serif font-medium text-xl text-ink leading-none" data-i18n="catalogoTitulo">Catálogo</h2>
-            <button onclick="toggleMenu()" aria-label="Fechar catálogo" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150 ease-editorial">
+            <button type="button" data-click="toggleMenu" aria-label="Fechar catálogo" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150 ease-editorial">
                 <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
         </div>
 
         <!-- Acesso ao Passaporte Cultural -->
         <div class="mb-6">
-            <button type="button" onclick="abrirModalPassaporte()" aria-label="Abrir Passaporte" class="w-full px-4 py-3 bg-paper-raised hover:bg-paper-hover border border-ink/10 rounded-xl flex items-center justify-between text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
+            <button type="button" data-click="abrirModalPassaporte" aria-label="Abrir Passaporte" class="w-full px-4 py-3 bg-paper-raised hover:bg-paper-hover border border-ink/10 rounded-xl flex items-center justify-between text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
                 <span class="flex items-center gap-2.5">
                     <span class="w-5 flex items-center justify-center text-carmim">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
@@ -95,7 +146,7 @@
                     <span class="text-sm font-medium text-ink" data-i18n="passaporteTitulo">Passaporte</span>
                 </span>
                 <span class="flex items-center gap-2">
-                    <span id="passaporte-contador" class="font-mono text-xs font-medium tabular-nums text-carmim">0/54</span>
+                    <span id="passaporte-contador" class="font-mono text-xs font-medium tabular-nums text-carmim">0/51</span>
                     <span class="material-symbols-outlined text-[18px] text-ink-muted" aria-hidden="true">chevron_right</span>
                 </span>
             </button>
@@ -103,12 +154,12 @@
 
         <!-- Roteiros Sugeridos -->
         <section class="mb-6">
-            <button type="button" onclick="alternarSecaoMenu('roteiros')" aria-expanded="false" aria-controls="painel-roteiros" class="w-full flex items-center justify-between h-8 mb-2 text-left text-ink-secondary hover:text-ink transition-colors duration-150">
+            <button type="button" data-click="alternarSecaoMenu" data-arg="roteiros" aria-expanded="false" aria-controls="painel-roteiros" class="w-full flex items-center justify-between h-8 mb-2 text-left text-ink-secondary hover:text-ink transition-colors duration-150">
                 <span class="text-xs font-medium text-ink-muted" data-i18n="roteirosSugeridos">Roteiros sugeridos</span>
                 <span id="icone-roteiros" class="material-symbols-outlined text-[18px] text-ink-muted transition-transform duration-150 ease-editorial">expand_more</span>
             </button>
             <div id="painel-roteiros" class="hidden flex flex-col gap-1">
-                <button onclick="ativarRota('origens')" aria-label="Ativar rota Origens do Recife" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
+                <button type="button" data-click="ativarRota" data-arg="origens" aria-label="Ativar rota Origens do Recife" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
                     <span class="w-5 flex items-center justify-center text-ink-secondary shrink-0">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sailing</span>
                     </span>
@@ -118,7 +169,7 @@
                     </span>
                 </button>
 
-                <button onclick="ativarRota('sagrado')" aria-label="Ativar rota Recife Sagrado" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
+                <button type="button" data-click="ativarRota" data-arg="sagrado" aria-label="Ativar rota Recife Sagrado" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
                     <span class="w-5 flex items-center justify-center text-ink-secondary shrink-0">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">church</span>
                     </span>
@@ -128,7 +179,7 @@
                     </span>
                 </button>
 
-                <button onclick="ativarRota('poesia')" aria-label="Ativar rota Circuito da Poesia" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
+                <button type="button" data-click="ativarRota" data-arg="poesia" aria-label="Ativar rota Circuito da Poesia" class="w-full px-3 py-2 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 flex items-center gap-3 text-left transition-colors duration-150 ease-editorial active:scale-[0.99]">
                     <span class="w-5 flex items-center justify-center text-ink-secondary shrink-0">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history_edu</span>
                     </span>
@@ -145,14 +196,14 @@
             <label for="input-pesquisa" class="block text-xs font-medium text-ink-muted mb-2" data-i18n="pesquisarPorNome">Pesquisar</label>
             <div class="relative flex items-center">
                 <span class="material-symbols-outlined absolute left-3 text-ink-muted text-[18px] pointer-events-none" aria-hidden="true">search</span>
-                <input type="text" id="input-pesquisa" oninput="filtrarGeralComDebounce()" placeholder="Nome ou endereço"
+                <input type="text" id="input-pesquisa" data-input="filtrarGeralComDebounce" placeholder="Nome ou endereço"
                        class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150 ease-editorial">
             </div>
         </div>
 
         <!-- Filtro por Época -->
         <section class="mb-6">
-            <button type="button" onclick="alternarSecaoMenu('epocas')" aria-expanded="false" aria-controls="painel-epocas" class="w-full flex items-center justify-between h-8 mb-2 text-left">
+            <button type="button" data-click="alternarSecaoMenu" data-arg="epocas" aria-expanded="false" aria-controls="painel-epocas" class="w-full flex items-center justify-between h-8 mb-2 text-left">
                 <span class="text-xs font-medium text-ink-muted" data-i18n="epocaHistorica">Época histórica</span>
                 <span id="icone-epocas" class="material-symbols-outlined text-[18px] text-ink-muted transition-transform duration-150 ease-editorial">expand_more</span>
             </button>
@@ -165,7 +216,7 @@
         <section class="mb-6">
             <div class="flex justify-between items-center mb-2">
                 <span class="text-xs font-medium text-ink-muted" data-i18n="categorias">Categorias</span>
-                <button onclick="alternarExpansao('cats')" class="text-xs font-medium text-ink-secondary hover:text-ink flex items-center gap-0.5 transition-colors duration-150">
+                <button type="button" data-click="alternarExpansao" data-arg="cats" class="text-xs font-medium text-ink-secondary hover:text-ink flex items-center gap-0.5 transition-colors duration-150">
                     <span id="txt-toggle-cats" data-i18n="verMais">Ver mais</span>
                     <span id="ico-toggle-cats" class="material-symbols-outlined text-[16px]">expand_more</span>
                 </button>
@@ -177,15 +228,15 @@
         <section class="mb-6 pt-6 border-t border-ink/10">
             <span class="block text-xs font-medium text-ink-muted mb-2" data-i18n="modeloCartografico">Modelo cartográfico</span>
             <div class="flex flex-col gap-1">
-                <button aria-label="Visual turístico" onclick="mudarMapa('voyager')" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
+                <button type="button" aria-label="Visual turístico" data-click="mudarMapa" data-arg="voyager" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
                     <span class="w-5 flex items-center justify-center text-ink-muted"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">explore</span></span>
                     <span data-i18n="mapaTuristico">Turístico</span>
                 </button>
-                <button aria-label="Visual clássico" onclick="mudarMapa('classico')" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
+                <button type="button" aria-label="Visual clássico" data-click="mudarMapa" data-arg="classico" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
                     <span class="w-5 flex items-center justify-center text-ink-muted"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">map</span></span>
                     <span data-i18n="mapaClassico">Clássico</span>
                 </button>
-                <button aria-label="Visual de alto contraste" onclick="mudarMapa('altoContraste')" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
+                <button type="button" aria-label="Visual de alto contraste" data-click="mudarMapa" data-arg="altoContraste" class="h-9 px-3 rounded-lg hover:bg-paper-raised border border-transparent hover:border-ink/10 text-sm font-normal text-ink flex items-center gap-2.5 transition-colors duration-150 ease-editorial">
                     <span class="w-5 flex items-center justify-center text-ink-muted"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">contrast</span></span>
                     <span data-i18n="mapaAltoContraste">Alto contraste</span>
                 </button>
@@ -197,26 +248,26 @@
             <div class="flex items-center justify-between">
                 <span class="text-xs font-medium text-ink-muted" data-i18n="idioma">Idioma</span>
                 <div id="navbar-language" class="flex items-center rounded-lg border border-ink/10 bg-paper-raised p-1 gap-0.5" role="group" aria-label="Selecionar idioma">
-                    <button onclick="mudarIdioma('pt')" id="btn-lang-pt" aria-label="Português" aria-pressed="true" class="navbar-lang h-7 px-2.5 text-xs font-medium rounded-md bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150">PT</button>
-                    <button onclick="mudarIdioma('en')" id="btn-lang-en" aria-label="English" aria-pressed="false" class="navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150">EN</button>
-                    <button onclick="mudarIdioma('es')" id="btn-lang-es" aria-label="Español" aria-pressed="false" class="navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150">ES</button>
+                    <button type="button" data-click="mudarIdioma" data-arg="pt" id="btn-lang-pt" aria-label="Português" aria-pressed="true" class="navbar-lang h-7 px-2.5 text-xs font-medium rounded-md bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150">PT</button>
+                    <button type="button" data-click="mudarIdioma" data-arg="en" id="btn-lang-en" aria-label="English" aria-pressed="false" class="navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150">EN</button>
+                    <button type="button" data-click="mudarIdioma" data-arg="es" id="btn-lang-es" aria-label="Español" aria-pressed="false" class="navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150">ES</button>
                 </div>
             </div>
 
             <div class="rounded-xl border border-ink/10 bg-paper p-3">
-                <button id="btn-auth-user" type="button" onclick="abrirModalAuth()" aria-label="Abrir Perfil local" class="flex w-full h-9 items-center justify-between rounded-lg border border-ink/10 bg-paper-card hover:bg-paper-raised px-3 text-left text-[13px] font-medium text-ink transition-colors duration-150">
+                <button id="btn-auth-user" type="button" data-click="abrirModalAuth" aria-label="Abrir Perfil automático" class="flex w-full h-9 items-center justify-between rounded-lg border border-ink/10 bg-paper-card hover:bg-paper-raised px-3 text-left text-[13px] font-medium text-ink transition-colors duration-150">
                     <span class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-[18px] text-ink-muted" aria-hidden="true">badge</span>
                         <span id="txt-auth-username" data-i18n="perfilLocal">Perfil local</span>
                     </span>
                     <span class="material-symbols-outlined text-[18px] text-ink-muted" aria-hidden="true">chevron_right</span>
                 </button>
-                <p class="mt-2 text-xs leading-relaxed text-ink-muted" data-i18n="perfilLocalDesc">Perfil e visitas salvos somente neste dispositivo.</p>
+                <p class="mt-2 text-xs leading-relaxed text-ink-muted" data-i18n="perfilLocalDesc">Identificação automática no aparelho, sem necessidade de formulário.</p>
             </div>
 
             <!-- Acesso ao Painel da Curadoria (Exibido apenas para sessão autorizada) -->
             <div id="acesso-curadoria" class="hidden">
-                <button onclick="abrirDashboardCuradoria()" aria-label="Painel da Curadoria" class="w-full h-9 px-3 rounded-lg bg-carmim-soft hover:bg-carmim/15 border border-carmim/20 text-[13px] font-medium text-carmim flex items-center justify-center gap-2 transition-colors duration-150">
+                <button type="button" data-click="abrirDashboardCuradoria" aria-label="Painel da Curadoria" class="w-full h-9 px-3 rounded-lg bg-carmim-soft hover:bg-carmim/15 border border-carmim/20 text-[13px] font-medium text-carmim flex items-center justify-center gap-2 transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">analytics</span>
                     <span>Painel da curadoria</span>
                 </button>
@@ -224,11 +275,11 @@
 
             <!-- Rodapé do Menu -->
             <div class="flex items-center justify-between pt-2">
-                <button onclick="abrirSobre()" aria-label="Sobre o projeto" class="h-8 px-2 rounded-lg text-[13px] font-normal text-ink-secondary hover:text-ink hover:bg-paper-raised flex items-center gap-1.5 transition-colors duration-150">
+                <button type="button" data-click="abrirSobre" aria-label="Sobre o projeto" class="h-8 px-2 rounded-lg text-[13px] font-normal text-ink-secondary hover:text-ink hover:bg-paper-raised flex items-center gap-1.5 transition-colors duration-150">
                     <span class="material-symbols-outlined text-[16px] text-ink-muted" aria-hidden="true">info</span>
                     <span data-i18n="sobreProjeto">Sobre</span>
                 </button>
-                <button onclick="abrirModalPrivacidade()" aria-label="Aviso de privacidade" class="h-8 px-2 rounded-lg text-xs font-normal text-ink-muted hover:text-ink hover:bg-paper-raised transition-colors duration-150">
+                <button type="button" data-click="abrirModalPrivacidade" aria-label="Aviso de privacidade" class="h-8 px-2 rounded-lg text-xs font-normal text-ink-muted hover:text-ink hover:bg-paper-raised transition-colors duration-150">
                     Privacidade
                 </button>
             </div>
@@ -238,14 +289,14 @@
 
     <!-- Modal: Passaporte Cultural -->
     <div id="modal-passaporte" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-passaporte-titulo" aria-hidden="true">
-        <button type="button" class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharModalPassaporte()" aria-label="Fechar Passaporte"></button>
+        <button type="button" class="absolute inset-0 bg-ink/35 transition-opacity duration-200" data-click="fecharModalPassaporte" aria-label="Fechar Passaporte"></button>
         <div class="relative w-full max-w-sm rounded-2xl bg-paper-card border border-ink/10 p-6 shadow-[0_12px_32px_rgba(31,27,22,0.14)]">
             <div class="flex items-start justify-between mb-4">
                 <div>
                     <h3 id="modal-passaporte-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight" data-i18n="passaporteTitulo">Passaporte</h3>
                     <p class="mt-1 text-[13px] text-ink-muted leading-snug" data-i18n="passaporteDesc">Locais visitados e progresso nos roteiros</p>
                 </div>
-                <button type="button" onclick="fecharModalPassaporte()" aria-label="Fechar Passaporte" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharModalPassaporte" aria-label="Fechar Passaporte" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
             </div>
@@ -253,7 +304,7 @@
             <div class="p-4 rounded-xl bg-paper border border-ink/10 mb-4">
                 <div class="flex items-baseline justify-between mb-2">
                     <span class="text-xs font-medium text-ink-secondary" data-i18n="locaisCarimbados">Locais carimbados</span>
-                    <span id="passaporte-contador-detalhe" class="font-mono text-sm font-medium tabular-nums text-carmim">0/54</span>
+                    <span id="passaporte-contador-detalhe" class="font-mono text-sm font-medium tabular-nums text-carmim">0/51</span>
                 </div>
                 <div class="h-1.5 w-full overflow-hidden rounded-full bg-paper-raised">
                     <div id="passaporte-barra" class="h-full rounded-full bg-carmim transition-[width] duration-300 ease-editorial" style="width: 0%;"></div>
@@ -266,27 +317,27 @@
 
     <!-- Modal: Sobre o Projeto -->
     <div id="modal-sobre" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-sobre-titulo">
-        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharSobre()"></div>
+        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" data-click="fecharSobre"></div>
         <div class="relative bg-paper-card border border-ink/10 w-full max-w-md rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden">
             <div class="flex items-start justify-between mb-4">
                 <div>
                     <h3 id="modal-sobre-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Tales Pedrosa</h3>
                     <p class="text-xs text-ink-muted mt-0.5">Historiador e pesquisador</p>
                 </div>
-                <button onclick="fecharSobre()" aria-label="Fechar" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharSobre" aria-label="Fechar" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
             </div>
 
             <div class="text-[13px] text-ink-secondary space-y-3 leading-relaxed hide-scroll overflow-y-auto max-h-[48vh] pr-1">
-                <p>A cartografia digital interativa <strong class="font-medium text-ink">Recife: Museu a Céu Aberto</strong> nasce da intersecção entre a pesquisa em história urbana e o uso de tecnologias abertas de dados espaciais.</p>
-                <p>Os pontos de interesse catalogados e os roteiros propostos resultam de curadoria contínua para mapear a relação entre o espaço, as pessoas e a memória — cobrindo rotas literárias, patrimônios sagrados e espaços de sociabilidade.</p>
-                <p>A ferramenta serve tanto ao turismo cultural e ao engajamento da sociedade civil quanto ao apoio pedagógico e à análise de políticas públicas ligadas aos direitos culturais no espaço urbano.</p>
+                <p>O <strong class="font-medium text-ink">Recife: Museu a Céu Aberto</strong> reúne pesquisa em história urbana e cartografia digital para catalogar 51 marcos, monumentos e espaços de memória no Recife.</p>
+                <p>Os circuitos sugeridos conectam edifícios e praças do Bairro do Recife, Santo Antônio, São José e Boa Vista, organizando percursos sobre a formação da cidade, literatura de rua e patrimônio sacro.</p>
+                <p>O aplicativo funciona com dados locais offline, rotas a pé pelas vias da cidade e canal direto para contribuições da população sobre os lugares visitados.</p>
             </div>
 
             <div class="pt-4 mt-5 border-t border-ink/10 flex items-center justify-between gap-3 text-xs text-ink-muted">
                 <span>OpenStreetMap e Web Mapping aberto</span>
-                <button onclick="abrirModalPrivacidade()" class="text-ink-secondary hover:text-carmim underline underline-offset-2 transition-colors duration-150">
+                <button type="button" data-click="abrirModalPrivacidade" class="text-ink-secondary hover:text-carmim underline underline-offset-2 transition-colors duration-150">
                     Privacidade (LGPD)
                 </button>
             </div>
@@ -295,14 +346,14 @@
 
     <!-- Modal: Aviso de Privacidade (LGPD & GDPR) -->
     <div id="modal-privacidade" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-privacidade-titulo">
-        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharModalPrivacidade()"></div>
+        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" data-click="fecharModalPrivacidade"></div>
         <div class="relative bg-paper-card border border-ink/10 w-full max-w-md rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden">
             <div class="flex items-start justify-between mb-4">
                 <div>
                     <h3 id="modal-privacidade-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Privacidade e proteção de dados</h3>
                     <p class="text-xs text-ink-muted mt-0.5">Conformidade com LGPD e GDPR</p>
                 </div>
-                <button onclick="fecharModalPrivacidade()" aria-label="Fechar Aviso de Privacidade" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharModalPrivacidade" aria-label="Fechar Aviso de Privacidade" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
             </div>
@@ -311,29 +362,38 @@
                 <div class="p-4 bg-paper rounded-xl border border-ink/10 flex gap-3">
                     <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0 mt-0.5" aria-hidden="true">shield</span>
                     <div>
-                        <p class="text-[13px] font-medium text-ink mb-1">Armazenamento local no aparelho</p>
-                        <p class="text-xs text-ink-secondary leading-relaxed">Notas pessoais, carimbos do Passaporte, perfil e métricas ficam salvos exclusivamente no navegador (<span class="font-mono">localStorage</span>). Nenhum dado pessoal é enviado a servidores externos.</p>
+                        <p class="text-[13px] font-medium text-ink mb-1">Armazenamento local e telemetria anônima</p>
+                        <p class="text-xs text-ink-secondary leading-relaxed">Notas pessoais e carimbos ficam no navegador (<span class="font-mono">localStorage</span>) e só vão para a nuvem se você conectar uma conta. Contagens agregadas de visitas, áudios e buscas são enviadas de forma anônima ao servidor em São Paulo (<span class="font-mono">sa-east-1</span>).</p>
                     </div>
                 </div>
                 <div class="p-4 bg-paper rounded-xl border border-ink/10 flex gap-3">
                     <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0 mt-0.5" aria-hidden="true">my_location</span>
                     <div>
-                        <p class="text-[13px] font-medium text-ink mb-1">Geolocalização efêmera</p>
-                        <p class="text-xs text-ink-secondary leading-relaxed">Sua posição GPS é calculada apenas na memória volátil para medir distâncias e validar proximidade (&lt; 75 m). Nunca é gravada ou compartilhada.</p>
+                        <p class="text-[13px] font-medium text-ink mb-1">Geolocalização, perfil automático e rotas a pé</p>
+                        <p class="text-xs text-ink-secondary leading-relaxed">Se você permitir GPS, a posição é usada no momento da consulta para medir distância (&lt; 75 m), classificar automaticamente morador ou visitante e consultar trajetos de rua no serviço OSRM (arredondados a 4 casas decimais). Nenhum histórico contínuo de deslocamento é gravado.</p>
                     </div>
                 </div>
+                <div class="p-4 bg-paper rounded-xl border border-ink/10 space-y-2">
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input id="toggle-telemetria-optout" type="checkbox" data-change="toggleOptOutTelemetria" class="mt-0.5 accent-[#881337]">
+                        <span>
+                            <span class="block text-[13px] font-medium text-ink">Desativar telemetria estatística anônima</span>
+                            <span id="status-telemetria-optout" class="block text-xs text-ink-muted mt-0.5">Telemetria estatística anônima ativa.</span>
+                        </span>
+                    </label>
+                </div>
                 <div class="p-4 bg-paper rounded-xl border border-ink/10 flex gap-3">
-                    <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0 mt-0.5" aria-hidden="true">block</span>
+                    <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0 mt-0.5" aria-hidden="true">history_edu</span>
                     <div>
-                        <p class="text-[13px] font-medium text-ink mb-1">Sem cookies de rastreamento</p>
-                        <p class="text-xs text-ink-secondary leading-relaxed">Não utilizamos Google Analytics, pixels de anúncios ou corretores de dados.</p>
+                        <p class="text-[13px] font-medium text-ink mb-1">Colaborações cidadãs</p>
+                        <p class="text-xs text-ink-secondary leading-relaxed">Relatos e fotos enviados voluntariamente pelo formulário de colaboração ficam registrados para análise da curadoria. Não usamos cookies de anúncio ou corretores de dados.</p>
                     </div>
                 </div>
                 <div class="p-4 bg-paper rounded-xl border border-ink/10 flex gap-3">
                     <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0 mt-0.5" aria-hidden="true">delete_outline</span>
                     <div>
                         <p class="text-[13px] font-medium text-ink mb-1">Direitos do titular (LGPD Art. 18)</p>
-                        <p class="text-xs text-ink-secondary leading-relaxed">Você pode apagar todos os registros a qualquer momento pelo botão <strong class="font-medium text-ink">Apagar meus dados locais</strong> no menu de perfil.</p>
+                        <p class="text-xs text-ink-secondary leading-relaxed">Você pode apagar seus registros locais a qualquer momento em <strong class="font-medium text-ink">Apagar meus dados locais</strong> no menu da conta.</p>
                     </div>
                 </div>
                 <p class="pt-1 text-xs text-ink-muted text-center">
@@ -342,7 +402,7 @@
             </div>
 
             <div class="mt-5 pt-4 border-t border-ink/10 flex justify-end">
-                <button onclick="fecharModalPrivacidade()" class="h-9 px-4 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-[13px] font-medium transition-colors duration-150">
+                <button type="button" data-click="fecharModalPrivacidade" class="h-9 px-4 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-[13px] font-medium transition-colors duration-150">
                     Entendi
                 </button>
             </div>
@@ -351,10 +411,10 @@
 
     <!-- Modal: Certificado Impresso do Passaporte Cultural (Momento Editorial) -->
     <div id="modal-certificado" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cert-roteiro-nome">
-        <div class="absolute inset-0 bg-ink/45 transition-opacity duration-200" onclick="fecharCertificado()"></div>
+        <div class="absolute inset-0 bg-ink/45 transition-opacity duration-200" data-click="fecharCertificado"></div>
         <div class="certificate-frame relative w-full max-w-md rounded-2xl p-4 overflow-hidden">
             <div class="certificate-inner-rule rounded-xl p-6 text-center relative">
-                <button onclick="fecharCertificado()" aria-label="Fechar certificado" class="absolute top-3 right-3 w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharCertificado" aria-label="Fechar certificado" class="absolute top-3 right-3 w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
 
@@ -381,12 +441,16 @@
                     </div>
                 </div>
 
-                <div class="flex gap-2">
-                    <button onclick="compartilharCertificado()" class="flex-1 h-10 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.98]">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">share</span>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-click="compartilharCertificado" class="flex-1 h-10 px-3 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
+                        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">share</span>
                         <span>Compartilhar</span>
                     </button>
-                    <button onclick="fecharCertificado()" class="h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium transition-colors duration-150">
+                    <button type="button" data-click="baixarImagemCertificado" class="h-10 px-3 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors duration-150">
+                        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">download</span>
+                        <span>Imagem</span>
+                    </button>
+                    <button type="button" data-click="fecharCertificado" class="h-10 px-3 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium transition-colors duration-150">
                         Fechar
                     </button>
                 </div>
@@ -396,25 +460,29 @@
 
     <!-- Modal: Curadoria Colaborativa -->
     <div id="modal-colaborar" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-colaborar-titulo">
-        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharModalColaborar()"></div>
-        <div class="relative bg-paper-card border border-ink/10 w-full max-w-md rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden">
+        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" data-click="fecharModalColaborar"></div>
+        <div class="relative bg-paper-card border border-ink/10 w-full max-w-md rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden max-h-[90vh] overflow-y-auto hide-scroll">
             <div class="flex items-start justify-between mb-3">
                 <div>
                     <h3 id="modal-colaborar-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Colaborar com a curadoria</h3>
-                    <p class="text-[13px] text-ink-muted mt-1 leading-snug">Envie fotos antigas, fontes ou relatos orais sobre este local.</p>
+                    <p class="text-[13px] text-ink-muted mt-1 leading-snug">Envie fotos antigas, fontes ou relatos orais sobre <span id="colaborar-poi-nome" class="font-medium text-ink">este local</span>.</p>
                 </div>
-                <button onclick="fecharModalColaborar()" aria-label="Fechar" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharModalColaborar" aria-label="Fechar" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
             </div>
 
-            <div class="space-y-4 mt-4">
+            <div class="space-y-3.5 mt-4">
                 <div>
-                    <label for="colaborar-nome" class="text-xs font-medium text-ink-secondary block mb-1.5">Seu nome</label>
+                    <label for="colaborar-nome" class="text-xs font-medium text-ink-secondary block mb-1">Seu nome</label>
                     <input type="text" id="colaborar-nome" placeholder="Nome completo ou apelido" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
                 </div>
                 <div>
-                    <label for="colaborar-tipo" class="text-xs font-medium text-ink-secondary block mb-1.5">Tipo de contribuição</label>
+                    <label for="colaborar-email" class="text-xs font-medium text-ink-secondary block mb-1">E-mail para retorno e créditos (opcional)</label>
+                    <input type="email" id="colaborar-email" placeholder="contato@exemplo.com" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
+                </div>
+                <div>
+                    <label for="colaborar-tipo" class="text-xs font-medium text-ink-secondary block mb-1">Tipo de contribuição</label>
                     <select id="colaborar-tipo" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
                         <option value="Fotografia Histórica">Fotografia histórica ou imagem de época</option>
                         <option value="Memória ou Relato Oral">Memória ou relato oral da visita</option>
@@ -423,17 +491,22 @@
                     </select>
                 </div>
                 <div>
-                    <label for="colaborar-mensagem" class="text-xs font-medium text-ink-secondary block mb-1.5">Relato ou descrição</label>
+                    <label for="colaborar-anexo" class="text-xs font-medium text-ink-secondary block mb-1">Link da imagem ou documento (opcional)</label>
+                    <input type="url" id="colaborar-anexo" placeholder="https://acervo.exemplo.org/foto.jpg" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
+                </div>
+                <div>
+                    <label for="colaborar-mensagem" class="text-xs font-medium text-ink-secondary block mb-1">Relato ou descrição</label>
                     <textarea id="colaborar-mensagem" rows="3" placeholder="Detalhes da memória, fonte ou ano aproximado" class="w-full bg-paper-raised border border-ink/10 rounded-lg p-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 resize-none transition-colors duration-150"></textarea>
                 </div>
+                <p id="colaborar-feedback" class="hidden text-xs px-3 py-2 rounded-lg border"></p>
             </div>
 
-            <div class="flex gap-2 mt-6">
-                <button onclick="confirmarEnvioColaboracao()" class="flex-1 h-10 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.98]">
+            <div class="flex gap-2 mt-5">
+                <button id="btn-enviar-colaboracao" type="button" data-click="confirmarEnvioColaboracao" class="flex-1 h-10 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.98]">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
                     <span>Enviar contribuição</span>
                 </button>
-                <button onclick="fecharModalColaborar()" class="h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium transition-colors duration-150">
+                <button type="button" data-click="fecharModalColaborar" class="h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium transition-colors duration-150">
                     Cancelar
                 </button>
             </div>
@@ -442,9 +515,9 @@
 
     <!-- Modal: Perfil Local -->
     <div id="modal-auth" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Perfil local" aria-hidden="true">
-        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharModalAuth()"></div>
+        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" data-click="fecharModalAuth"></div>
         <div class="relative bg-paper-card border border-ink/10 w-full max-w-sm rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden">
-            <button onclick="fecharModalAuth()" aria-label="Fechar" class="absolute top-4 right-4 w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+            <button type="button" data-click="fecharModalAuth" aria-label="Fechar" class="absolute top-4 right-4 w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                 <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
 
@@ -457,14 +530,14 @@
 
                 <!-- Opções de Autenticação Supabase Cloud -->
                 <div class="space-y-2.5 mb-4">
-                    <button type="button" onclick="syncManager.iniciarLoginGoogle()" class="w-full h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/15 text-ink text-[13px] font-medium flex items-center justify-center gap-2.5 transition-colors duration-150 active:scale-[0.98]">
+                    <button type="button" data-click="iniciarLoginGoogle" class="w-full h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/15 text-ink text-[13px] font-medium flex items-center justify-center gap-2.5 transition-colors duration-150 active:scale-[0.98]">
                         <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
                         <span>Entrar com Google</span>
                     </button>
 
                     <div class="flex items-center gap-2">
                         <input type="email" id="auth-magic-email" placeholder="seu@email.com" class="h-9 px-3 text-xs bg-paper border border-ink/15 rounded-lg flex-grow text-ink placeholder:text-ink-muted focus:outline-none focus:border-carmim">
-                        <button type="button" onclick="enviarMagicLinkPwa()" class="h-9 px-3 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-xs font-medium shrink-0 transition-colors duration-150">
+                        <button type="button" data-click="enviarMagicLinkPwa" class="h-9 px-3 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-xs font-medium shrink-0 transition-colors duration-150">
                             Enviar Link
                         </button>
                     </div>
@@ -477,19 +550,19 @@
                         </label>
                         <div class="flex items-center gap-2">
                             <input type="text" id="auth-otp-token" placeholder="000000" maxlength="8" class="h-9 px-3 text-xs font-mono tracking-widest bg-paper border border-ink/15 rounded-lg flex-grow text-ink placeholder:text-ink-muted focus:outline-none focus:border-carmim text-center">
-                            <button type="button" onclick="validarCodigoOtpPwa()" class="h-9 px-3 rounded-lg bg-carmim hover:bg-carmim/90 text-white text-xs font-medium shrink-0 transition-colors duration-150">
+                            <button type="button" data-click="validarCodigoOtpPwa" class="h-9 px-3 rounded-lg bg-carmim hover:bg-carmim/90 text-white text-xs font-medium shrink-0 transition-colors duration-150">
                                 Confirmar Código
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-ink/10 space-y-2">
-                    <button onclick="abrirConfiguracaoPerfilLocal()" class="w-full h-9 px-3 rounded-lg bg-paper-card hover:bg-paper-raised border border-ink/10 text-ink text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
-                        <span data-i18n="configurarPerfilLocal">Ajustar tipo de visitante (Morador / Turista)</span>
-                    </button>
-                    <button onclick="fecharModalAuth()" class="w-full h-8 px-3 rounded-lg text-xs text-ink-muted hover:text-ink transition-colors duration-150">
+                <div class="pt-3 border-t border-ink/10 space-y-2.5">
+                    <div class="p-3 rounded-lg bg-paper border border-ink/10">
+                        <span class="block text-[11px] font-mono text-ink-muted" data-i18n="perfilAutomaticoLabel">Perfil identificado automaticamente</span>
+                        <span id="auth-perfil-auto-resumo" class="block text-xs font-medium text-ink mt-0.5">Em identificação automática</span>
+                    </div>
+                    <button type="button" data-click="fecharModalAuth" class="w-full h-8 px-3 rounded-lg text-xs text-ink-muted hover:text-ink transition-colors duration-150">
                         Continuar sem conta (apenas offline)
                     </button>
                 </div>
@@ -499,11 +572,11 @@
             <div id="auth-painel-logado" class="hidden">
                 <div class="mb-5 pr-8">
                     <div id="auth-logado-badge" class="flex items-center gap-1.5 mb-1 hidden">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span class="text-xs font-mono text-emerald-700 font-medium">Sincronizado na Nuvem</span>
+                        <span class="w-2 h-2 rounded-full bg-moss"></span>
+                        <span class="text-xs font-mono text-moss font-medium">Sincronizado na Nuvem</span>
                     </div>
-                    <h3 id="auth-logado-email" class="font-serif font-medium text-[20px] text-ink leading-tight truncate">Perfil local</h3>
-                    <p id="auth-logado-desc" class="text-[13px] text-ink-secondary mt-1 leading-relaxed" data-i18n="perfilLocalDesc">Perfil e visitas salvos somente neste dispositivo.</p>
+                    <h3 id="auth-logado-email" class="font-serif font-medium text-[20px] text-ink leading-tight truncate">Perfil automático</h3>
+                    <p id="auth-logado-desc" class="text-[13px] text-ink-secondary mt-1 leading-relaxed" data-i18n="perfilLocalDesc">Identificação automática no aparelho, sem necessidade de formulário.</p>
                     <div class="flex items-center gap-2 mt-2.5">
                         <span id="auth-user-tipo" class="bg-paper-raised border border-ink/10 text-ink text-xs font-medium px-2.5 py-0.5 rounded-md">Visitante</span>
                         <span id="auth-user-role" class="bg-carmim-soft text-carmim text-xs font-medium px-2 py-0.5 rounded-md hidden">Curador</span>
@@ -511,15 +584,11 @@
                 </div>
 
                 <div class="space-y-2 pt-4 border-t border-ink/10">
-                    <button onclick="abrirConfiguracaoPerfilLocal()" class="w-full h-9 px-3 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150">
-                        <span class="material-symbols-outlined text-[16px] text-ink-secondary" aria-hidden="true">edit</span>
-                        <span data-i18n="editarPerfil">Editar perfil de visitante</span>
-                    </button>
-                    <button id="btn-auth-logout" onclick="syncManager.fazerLogout()" class="w-full h-9 px-3 rounded-lg bg-paper-card hover:bg-terracotta-soft text-terracotta border border-ink/10 hover:border-terracotta/25 text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 hidden">
+                    <button id="btn-auth-logout" type="button" data-click="fazerLogout" class="w-full h-9 px-3 rounded-lg bg-paper-card hover:bg-terracotta-soft text-terracotta border border-ink/10 hover:border-terracotta/25 text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 hidden">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
                         <span>Sair da conta</span>
                     </button>
-                    <button onclick="limparDadosLocaisMvp()" class="w-full h-9 px-3 rounded-lg bg-paper-card hover:bg-terracotta-soft text-terracotta border border-ink/10 hover:border-terracotta/25 text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150">
+                    <button type="button" data-click="limparDadosLocaisMvp" class="w-full h-9 px-3 rounded-lg bg-paper-card hover:bg-terracotta-soft text-terracotta border border-ink/10 hover:border-terracotta/25 text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete_outline</span>
                         <span data-i18n="apagarDadosLocais">Apagar meus dados locais</span>
                     </button>
@@ -528,132 +597,163 @@
         </div>
     </div>
 
-    <!-- Modal: Onboarding (Morador vs. Turista) -->
-    <div id="modal-onboarding" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-onboarding-titulo">
-        <div class="absolute inset-0 bg-ink/35 transition-opacity duration-200" onclick="fecharModalOnboarding()"></div>
-        <div class="relative bg-paper-card border border-ink/10 w-full max-w-sm rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden">
-            <div class="flex items-start justify-between mb-4">
+    <!-- Modal: Painel da Curadoria e Mini-CMS -->
+    <div id="modal-dashboard-curadoria" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-dashboard-titulo">
+        <div class="absolute inset-0 bg-ink/40 transition-opacity duration-200" data-click="fecharDashboardCuradoria"></div>
+        <div class="relative bg-paper-card border border-ink/10 w-full max-w-3xl rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden max-h-[90vh] flex flex-col">
+
+            <div class="flex items-start justify-between pb-3 border-b border-ink/10">
                 <div>
-                    <h3 id="modal-onboarding-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Perfil de visitante</h3>
-                    <p class="text-[13px] text-ink-muted mt-1 leading-snug">Salvo apenas neste dispositivo</p>
+                    <h3 id="modal-dashboard-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Painel da curadoria e CMS</h3>
+                    <p id="dash-escopo-label" class="text-xs text-ink-muted mt-0.5">Métricas segmentadas e moderação do acervo</p>
                 </div>
-                <button onclick="fecharModalOnboarding()" aria-label="Fechar" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                <button type="button" data-click="fecharDashboardCuradoria" aria-label="Fechar painel" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                     <span class="material-symbols-outlined text-[18px]">close</span>
                 </button>
             </div>
 
-            <div class="space-y-4">
-                <div>
-                    <span class="text-xs font-medium text-ink-secondary block mb-2">De onde você visita</span>
-                    <div class="space-y-1.5">
-                        <label class="flex items-center gap-2.5 px-3 py-2.5 bg-paper border border-ink/10 rounded-lg cursor-pointer hover:bg-paper-raised transition-colors duration-150">
-                            <input type="radio" name="onboarding-tipo" value="morador" class="accent-[#881337]">
-                            <span class="text-[13px] font-medium text-ink">Recife e Região Metropolitana</span>
-                        </label>
-                        <label class="flex items-center gap-2.5 px-3 py-2.5 bg-paper border border-ink/10 rounded-lg cursor-pointer hover:bg-paper-raised transition-colors duration-150">
-                            <input type="radio" name="onboarding-tipo" value="turista_nacional" checked class="accent-[#881337]">
-                            <span class="text-[13px] font-medium text-ink">Turista de outro estado do Brasil</span>
-                        </label>
-                        <label class="flex items-center gap-2.5 px-3 py-2.5 bg-paper border border-ink/10 rounded-lg cursor-pointer hover:bg-paper-raised transition-colors duration-150">
-                            <input type="radio" name="onboarding-tipo" value="turista_internacional" class="accent-[#881337]">
-                            <span class="text-[13px] font-medium text-ink">Turista internacional</span>
-                        </label>
+            <!-- Abas do Painel -->
+            <div class="flex items-center gap-4 border-b border-ink/10 pt-2" role="tablist">
+                <button id="tab-btn-metricas" type="button" role="tab" aria-selected="true" data-click="alternarAbaCuradoria" data-arg="metricas" class="pb-2.5 text-xs font-medium border-b-2 border-carmim text-ink transition-colors duration-150">Métricas</button>
+                <button id="tab-btn-colaboracoes" type="button" role="tab" aria-selected="false" data-click="alternarAbaCuradoria" data-arg="colaboracoes" class="pb-2.5 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink transition-colors duration-150">Colaborações (CMS)</button>
+                <button id="tab-btn-acervo" type="button" role="tab" aria-selected="false" data-click="alternarAbaCuradoria" data-arg="acervo" class="pb-2.5 text-xs font-medium border-b-2 border-transparent text-ink-muted hover:text-ink transition-colors duration-150">Acervo / Fotos (CMS)</button>
+            </div>
+
+            <!-- Aba 1: Métricas -->
+            <div id="tab-painel-metricas" class="flex-1 overflow-y-auto hide-scroll pt-4 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-1 bg-paper-raised p-1 rounded-lg border border-ink/10">
+                        <button id="btn-dash-todos" type="button" data-click="filtrarDashboard" data-arg="todos" class="h-7 px-3 rounded-md text-xs font-medium bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150">Todos</button>
+                        <button id="btn-dash-morador" type="button" data-click="filtrarDashboard" data-arg="morador" class="h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150">Moradores</button>
+                        <button id="btn-dash-turista" type="button" data-click="filtrarDashboard" data-arg="turista" class="h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150">Turistas</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="dash-fonte-label" class="font-mono text-xs text-ink-muted">Supabase (views seguras)</span>
+                        <button type="button" data-click="exportarDadosAnonimosJSON" class="h-7 px-2.5 rounded-md bg-paper-raised hover:bg-paper-hover border border-ink/10 text-xs text-ink font-medium">Exportar JSON</button>
                     </div>
                 </div>
 
-                <div>
-                    <label for="onboarding-cidade" class="text-xs font-medium text-ink-secondary block mb-1.5">Cidade ou país de origem</label>
-                    <input type="text" id="onboarding-cidade" placeholder="Olinda, São Paulo, Lisboa" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3.5 bg-paper border border-ink/10 rounded-xl">
+                        <span class="text-xs text-ink-muted block mb-1">Visualizações</span>
+                        <span class="font-mono text-lg font-medium tabular-nums text-ink" id="dash-total-acessos">0</span>
+                    </div>
+                    <div class="p-3.5 bg-paper border border-ink/10 rounded-xl">
+                        <span class="text-xs text-ink-muted block mb-1">Permanência</span>
+                        <span class="font-mono text-lg font-medium tabular-nums text-ink" id="dash-total-dwell">0 min</span>
+                    </div>
+                    <div class="p-3.5 bg-paper border border-ink/10 rounded-xl">
+                        <span class="text-xs text-ink-muted block mb-1">Áudios reproduzidos</span>
+                        <span class="font-mono text-lg font-medium tabular-nums text-ink" id="dash-total-audios">0</span>
+                    </div>
+                    <div class="p-3.5 bg-paper border border-ink/10 rounded-xl">
+                        <span class="text-xs text-ink-muted block mb-1">Carimbos no local</span>
+                        <span class="font-mono text-lg font-medium tabular-nums text-ink" id="dash-total-visitas">0</span>
+                    </div>
                 </div>
 
-                <div>
-                    <label for="onboarding-interesse" class="text-xs font-medium text-ink-secondary block mb-1.5">Interesse principal</label>
-                    <select id="onboarding-interesse" class="w-full h-9 bg-paper-raised border border-ink/10 rounded-lg px-3 text-sm text-ink outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150">
-                        <option value="historia">História urbana e arquitetura</option>
-                        <option value="poesia">Literatura e Circuito da Poesia</option>
-                        <option value="sagrado">Templos religiosos e arte sacra</option>
-                        <option value="carnaval">Frevo, música e tradição popular</option>
+                <div class="p-4 bg-paper border border-ink/10 rounded-xl space-y-2.5">
+                    <h4 class="text-xs font-medium text-ink">Distribuição automática de visitantes (Moradores vs. Turistas)</h4>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-ink-secondary">Moradores do Recife</span>
+                            <span id="dash-moradores-pct" class="font-mono text-ink">Sem amostras</span>
+                        </div>
+                        <div class="h-1.5 bg-paper-raised rounded-full overflow-hidden">
+                            <div id="chart-moradores" class="h-full bg-moss rounded-full" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-between pt-1">
+                            <span class="text-ink-secondary">Turistas (nacionais e internacionais)</span>
+                            <span id="dash-turistas-pct" class="font-mono text-ink">Sem amostras</span>
+                        </div>
+                        <div class="h-1.5 bg-paper-raised rounded-full overflow-hidden">
+                            <div id="chart-turistas" class="h-full bg-carmim rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 bg-paper border border-ink/10 rounded-xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-[13px] font-medium text-ink">Visualizações por POI</h4>
+                            <span class="font-mono text-xs text-ink-muted">Real</span>
+                        </div>
+                        <div id="dash-ranking-acessos" class="space-y-3 max-h-56 overflow-y-auto hide-scroll"></div>
+                    </div>
+                    <div class="p-4 bg-paper border border-ink/10 rounded-xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-[13px] font-medium text-ink">Permanência por POI</h4>
+                            <span class="font-mono text-xs text-ink-muted">Dwell (s)</span>
+                        </div>
+                        <div id="dash-ranking-dwell" class="space-y-3 max-h-56 overflow-y-auto hide-scroll"></div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-paper border border-ink/10 rounded-xl space-y-2">
+                    <h4 class="text-xs font-medium text-ink">Termos buscados sem resultado (lacunas no catálogo)</h4>
+                    <div id="dash-buscas-sem-resultado" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+
+            <!-- Aba 2: Moderação de Colaborações Cidadãs -->
+            <div id="tab-painel-colaboracoes" class="hidden flex-1 overflow-y-auto hide-scroll pt-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-ink-secondary">Relatos enviados pela população para análise da curadoria</span>
+                    <select id="cms-filtro-status" data-change="cmsFiltroStatus" aria-label="Filtrar por status" class="h-8 px-2.5 rounded-lg border border-ink/15 bg-paper text-xs text-ink">
+                        <option value="">Todos os status</option>
+                        <option value="pendente">Pendentes</option>
+                        <option value="em_analise">Em análise</option>
+                        <option value="aprovado">Aprovados</option>
+                        <option value="rejeitado">Rejeitados</option>
                     </select>
                 </div>
+                <div id="cms-colaboracoes-lista" class="space-y-2.5"></div>
             </div>
 
-            <div class="flex gap-2 mt-6">
-                <button onclick="salvarOnboardingPerfil()" class="flex-1 h-10 px-4 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-[13px] font-medium transition-colors duration-150 active:scale-[0.98]">
-                    Salvar perfil
-                </button>
-                <button onclick="fecharModalOnboarding()" class="h-10 px-4 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink-secondary text-[13px] font-medium transition-colors duration-150">
-                    Pular
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal: Painel da Curadoria (Métricas Reais da Sessão Local) -->
-    <div id="modal-dashboard-curadoria" class="hidden fixed inset-0 z-[4000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-dashboard-titulo">
-        <div class="absolute inset-0 bg-ink/40 transition-opacity duration-200" onclick="fecharDashboardCuradoria()"></div>
-        <div class="relative bg-paper-card border border-ink/10 w-full max-w-2xl rounded-2xl shadow-[0_12px_32px_rgba(31,27,22,0.14)] p-6 overflow-hidden max-h-[88vh] flex flex-col">
-
-            <div class="flex items-start justify-between pb-4 border-b border-ink/10">
-                <div>
-                    <h3 id="modal-dashboard-titulo" class="font-serif font-medium text-[22px] text-ink leading-tight">Painel da curadoria</h3>
-                    <p class="text-xs text-ink-muted mt-0.5">Acessos e tempo de permanência registrados nesta sessão local</p>
-                </div>
-                <button onclick="fecharDashboardCuradoria()" aria-label="Fechar painel" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
-                    <span class="material-symbols-outlined text-[18px]">close</span>
-                </button>
-            </div>
-
-            <!-- Barra de Filtro Limpa -->
-            <div class="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div class="flex items-center gap-1 bg-paper-raised p-1 rounded-lg border border-ink/10">
-                    <button id="btn-dash-todos" onclick="filtrarDashboard('todos')" class="h-7 px-3 rounded-md text-xs font-medium bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150">Todos</button>
-                    <button id="btn-dash-morador" onclick="filtrarDashboard('morador')" class="h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150">Moradores</button>
-                    <button id="btn-dash-turista" onclick="filtrarDashboard('turista')" class="h-7 px-3 rounded-md text-xs font-normal text-ink-muted hover:text-ink transition-colors duration-150">Turistas</button>
-                </div>
-                <span id="dash-escopo-label" class="font-mono text-xs text-ink-muted">Escopo: sessão local</span>
-            </div>
-
-            <!-- Cards de Métricas (Números puros, sem preenchimento colorido) -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-                <div class="p-4 bg-paper border border-ink/10 rounded-xl">
-                    <span id="dash-total-acessos-label" class="text-xs text-ink-muted block mb-1">Visualizações locais</span>
-                    <span class="font-mono text-xl font-medium tabular-nums text-ink" id="dash-total-acessos">0</span>
-                </div>
-                <div class="p-4 bg-paper border border-ink/10 rounded-xl">
-                    <span class="text-xs text-ink-muted block mb-1">Permanência acumulada</span>
-                    <span class="font-mono text-xl font-medium tabular-nums text-ink" id="dash-total-dwell">0 min</span>
-                </div>
-                <div class="p-4 bg-paper border border-ink/10 rounded-xl">
-                    <span class="text-xs text-ink-muted block mb-1">Origem dos dados</span>
-                    <span id="dash-fonte-label" class="font-mono text-sm font-medium text-ink-secondary">Apenas dispositivo</span>
-                </div>
-            </div>
-
-            <!-- Rankings com Hierarquia Visual Clara -->
-            <div class="overflow-y-auto space-y-4 pr-1 flex-grow hide-scroll">
-                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <!-- Gráfico Principal (Mais acessados — leva o acento carmim) -->
-                    <div class="md:col-span-3 p-4 bg-paper border border-ink/10 rounded-xl">
-                        <div class="flex items-center justify-between mb-3">
-                            <h4 class="text-[13px] font-medium text-ink">Locais mais acessados</h4>
-                            <span class="font-mono text-xs text-ink-muted">Top 5</span>
-                        </div>
-                        <div id="dash-ranking-acessos" class="space-y-3"></div>
+            <!-- Aba 3: Edição de POIs e Upload para Bucket acervo-mca -->
+            <div id="tab-painel-acervo" class="hidden flex-1 overflow-y-auto hide-scroll pt-4 space-y-4">
+                <div class="space-y-3 p-4 rounded-xl border border-ink/10 bg-paper">
+                    <div>
+                        <label for="cms-poi-select" class="text-xs font-medium text-ink-secondary block mb-1">Selecionar ponto do acervo</label>
+                        <select id="cms-poi-select" data-change="cmsSelecionarPoi" class="w-full h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-sm text-ink"></select>
                     </div>
-
-                    <!-- Lista Secundária (Permanência — neutra para não competir) -->
-                    <div class="md:col-span-2 p-4 bg-paper border border-ink/10 rounded-xl">
-                        <div class="flex items-center justify-between mb-3">
-                            <h4 class="text-[13px] font-medium text-ink">Maior permanência</h4>
-                            <span class="font-mono text-xs text-ink-muted">Dwell</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="cms-poi-titulo" class="text-xs font-medium text-ink-secondary block mb-1">Título (PT)</label>
+                            <input id="cms-poi-titulo" type="text" class="w-full h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-sm text-ink">
                         </div>
-                        <div id="dash-ranking-dwell" class="space-y-3"></div>
+                        <div>
+                            <label for="cms-poi-categoria" class="text-xs font-medium text-ink-secondary block mb-1">Categoria</label>
+                            <input id="cms-poi-categoria" type="text" class="w-full h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-sm text-ink">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="cms-poi-descricao" class="text-xs font-medium text-ink-secondary block mb-1">Descrição histórica (PT)</label>
+                        <textarea id="cms-poi-descricao" rows="3" class="w-full p-2.5 rounded-lg border border-ink/15 bg-paper-card text-sm text-ink"></textarea>
+                    </div>
+                    <div>
+                        <label for="cms-poi-observacao" class="text-xs font-medium text-ink-secondary block mb-1">Notas do acervo</label>
+                        <input id="cms-poi-observacao" type="text" class="w-full h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-sm text-ink">
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span id="cms-poi-feedback" class="text-xs text-ink-secondary"></span>
+                        <button type="button" data-click="salvarEdicaoPoiCms" class="h-9 px-4 rounded-lg bg-carmim hover:bg-carmim-hover text-white text-xs font-medium">Publicar alterações</button>
                     </div>
                 </div>
 
-                <p id="dash-nota-agregacao" class="text-xs text-ink-muted leading-relaxed pt-1">
-                    Estes indicadores refletem apenas a telemetria armazenada localmente neste navegador. A agregação entre visitantes ficará disponível com a integração do backend.
-                </p>
+                <div class="space-y-3 p-4 rounded-xl border border-ink/10 bg-paper">
+                    <h4 class="text-xs font-medium text-ink">Upload de fotografia para bucket acervo-mca</h4>
+                    <p id="cms-poi-fotos-atuais" class="text-[11px] font-mono text-ink-muted break-all"></p>
+                    <input id="cms-foto-file" type="file" accept="image/*" class="block w-full text-xs text-ink-secondary">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input id="cms-foto-legenda" type="text" placeholder="Legenda da foto (opcional)" class="h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-xs text-ink">
+                        <input id="cms-foto-credito" type="text" placeholder="Crédito / fonte (opcional)" class="h-9 px-3 rounded-lg border border-ink/15 bg-paper-card text-xs text-ink">
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="cms-foto-feedback" class="text-xs text-ink-secondary break-all"></span>
+                        <button type="button" data-click="enviarFotoStorageCms" class="h-9 px-4 rounded-lg bg-ink hover:bg-ink/90 text-white text-xs font-medium shrink-0">Enviar foto</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -669,14 +769,14 @@
                 <span id="poi-categoria-badge" class="hidden inline-block bg-carmim-soft text-carmim text-xs font-medium px-2.5 py-1 rounded-md"></span>
 
                 <div class="flex items-center gap-1.5 ml-auto">
-                    <button id="btn-audio-guia" onclick="alternarAudioGuia()" class="h-8 px-3 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]" aria-label="Ouvir audiodescrição">
+                    <button id="btn-audio-guia" type="button" data-click="alternarAudioGuia" class="h-8 px-3 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]" aria-label="Ouvir audiodescrição">
                         <span class="material-symbols-outlined text-[16px]" id="ico-audio-guia" aria-hidden="true">volume_up</span>
                         <span id="txt-audio-guia">Ouvir</span>
                     </button>
-                    <button onclick="compartilharPoi()" class="w-8 h-8 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink-secondary hover:text-ink flex items-center justify-center transition-colors duration-150 active:scale-[0.98]" aria-label="Compartilhar local">
+                    <button type="button" data-click="compartilharPoi" class="w-8 h-8 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink-secondary hover:text-ink flex items-center justify-center transition-colors duration-150 active:scale-[0.98]" aria-label="Compartilhar local">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">share</span>
                     </button>
-                    <button aria-label="Fechar detalhes" onclick="fecharSheet()" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
+                    <button type="button" aria-label="Fechar detalhes" data-click="fecharSheet" class="w-8 h-8 rounded-lg text-ink-muted hover:text-ink hover:bg-paper-raised flex items-center justify-center transition-colors duration-150">
                         <span class="material-symbols-outlined text-[18px]">close</span>
                     </button>
                 </div>
@@ -689,10 +789,13 @@
             </div>
 
             <!-- Título Editorial do Monumento -->
-            <h2 id="poi-titulo" class="font-serif text-[26px] font-medium text-ink leading-[1.18] tracking-[-0.01em] mb-4">Título</h2>
+            <h2 id="poi-titulo" class="font-serif text-[26px] font-medium text-ink leading-[1.18] tracking-[-0.01em] mb-3">Título</h2>
+
+            <!-- Circuitos Relacionados ao POI -->
+            <div id="poi-circuitos-rel" class="hidden flex flex-wrap gap-1.5 mb-4"></div>
 
             <!-- Carrossel de Fotografias Históricas -->
-            <div id="img-atual" class="carousel-container w-full mb-5"></div>
+            <figure id="img-atual" class="carousel-container w-full mb-5"></figure>
 
             <!-- Texto Histórico -->
             <p id="poi-desc" class="text-sm text-ink-secondary leading-[1.65] font-normal m-0 mb-4">Descrição em elaboração pelo acervo</p>
@@ -711,11 +814,11 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
-                    <button aria-label="Abrir trajeto no Google Maps" onclick="abrirNoGoogleMaps()" class="h-9 px-3.5 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
+                    <button type="button" aria-label="Abrir trajeto no Google Maps" data-click="abrirNoGoogleMaps" class="h-9 px-3.5 rounded-lg bg-paper-raised hover:bg-paper-hover border border-ink/10 text-ink text-[13px] font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
                         <span class="material-symbols-outlined text-[16px] text-ink-secondary" aria-hidden="true">open_in_new</span>
                         <span data-i18n="comoChegarMaps">Maps</span>
                     </button>
-                    <button aria-label="Traçar rota a pé no aplicativo" onclick="tracarRotaAtePoi()" class="h-9 px-3.5 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
+                    <button type="button" aria-label="Traçar rota a pé no aplicativo" data-click="tracarRotaAtePoi" class="h-9 px-3.5 rounded-lg bg-carmim hover:bg-carmim-hover text-paper-card text-[13px] font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">directions_walk</span>
                         <span data-i18n="comoChegarAqui">Rota</span>
                     </button>
@@ -723,7 +826,7 @@
             </div>
 
             <!-- Check-in no Passaporte Cultural -->
-            <button id="btn-carimbar-passaporte" onclick="alternarCarimboPassaporte()" class="w-full mt-3 h-10 px-4 rounded-lg border border-ink/15 bg-paper-card hover:bg-paper-raised text-ink text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.99]">
+            <button id="btn-carimbar-passaporte" type="button" data-click="alternarCarimboPassaporte" class="w-full mt-3 h-10 px-4 rounded-lg border border-ink/15 bg-paper-card hover:bg-paper-raised text-ink text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 active:scale-[0.99]">
                 <span class="material-symbols-outlined text-[18px] text-carmim" id="ico-carimbo-passaporte" aria-hidden="true">bookmark_add</span>
                 <span id="txt-carimbo-passaporte" data-i18n="btnCarimbar">Carimbar visita no Passaporte</span>
             </button>
@@ -738,8 +841,8 @@
                 <textarea id="poi-comentario-input" rows="3" placeholder="Escreva suas notas sobre este local"
                     class="w-full bg-paper-raised border border-ink/10 rounded-lg p-3 text-sm text-ink placeholder:text-ink-muted outline-none focus:bg-paper-card focus:border-ink/30 transition-colors duration-150 resize-none"></textarea>
                 <div class="flex justify-between items-center mt-2">
-                    <button onclick="limparNotaPoi()" class="h-8 px-2 rounded-lg text-xs text-ink-muted hover:text-terracotta transition-colors duration-150" data-i18n="limparNota">Limpar</button>
-                    <button onclick="salvarNotaPoi()" class="h-8 px-3.5 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
+                    <button type="button" data-click="limparNotaPoi" class="h-8 px-2 rounded-lg text-xs text-ink-muted hover:text-terracotta transition-colors duration-150" data-i18n="limparNota">Limpar</button>
+                    <button type="button" data-click="salvarNotaPoi" class="h-8 px-3.5 rounded-lg bg-ink hover:bg-ink/90 text-paper-card text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 active:scale-[0.98]">
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
                         <span data-i18n="salvarNota">Salvar nota</span>
                     </button>
@@ -751,7 +854,7 @@
                         <span class="material-symbols-outlined text-[18px] text-ink-muted shrink-0" aria-hidden="true">history_edu</span>
                         <p class="text-xs text-ink-secondary leading-snug" data-i18n="colaborarChamada">Tem memórias ou documentos deste lugar?</p>
                     </div>
-                    <button onclick="enviarContribuicaoCuradoria()" class="shrink-0 h-8 px-3 rounded-lg bg-paper-card hover:bg-paper-raised border border-ink/15 text-ink text-xs font-medium transition-colors duration-150" data-i18n="btnColaborar">
+                    <button type="button" data-click="enviarContribuicaoCuradoria" class="shrink-0 h-8 px-3 rounded-lg bg-paper-card hover:bg-paper-raised border border-ink/15 text-ink text-xs font-medium transition-colors duration-150" data-i18n="btnColaborar">
                         Colaborar
                     </button>
                 </div>

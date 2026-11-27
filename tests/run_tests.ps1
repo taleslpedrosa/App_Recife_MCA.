@@ -65,10 +65,14 @@ Assert-Test "i18n: Manager com métodos t() e aplicarTraducoes()" (
 
 Write-Host "`n--- 3. TESTES DE GAMIFICAÇÃO & PASSAPORTE CULTURAL ---" -ForegroundColor Yellow
 
-Assert-Test "Passaporte: Funções de carimbo e contagem presentes no ui.js" (
-    $ui -match "function\s+alternarCarimboPassaporte" -and
-    $ui -match "function\s+atualizarInterfacePassaporte" -and
-    $ui -match "function\s+exibirCertificado"
+$passport = Get-Content "js/ui/passport.js" -Raw
+$notes = Get-Content "js/ui/notes.js" -Raw
+$dashboard = Get-Content "js/ui/dashboard.js" -Raw
+
+Assert-Test "Passaporte: Funções de carimbo e contagem presentes no passport.js" (
+    $passport -match "alternarCarimboPassaporte" -and
+    $passport -match "atualizarInterfacePassaporte" -and
+    $passport -match "exibirCertificado"
 )
 
 Assert-Test "Gamificação: Modal de Certificado de Conclusão presente no index.html" (
@@ -89,8 +93,10 @@ Assert-Test "Curadoria: Modal com campos estruturados no index.html" (
     $index -match "id=['`"]colaborar-tipo['`"]"
 )
 
-Assert-Test "Curadoria: Função de envio de colaboração estruturada implementada" (
-    $ui -match "function\s+confirmarEnvioColaboracao"
+Assert-Test "Curadoria: Envio de colaboração via API REST (sem mailto:) em notes.js" (
+    $notes -match "confirmarEnvioColaboracao" -and
+    $notes -match "enviarColaboracaoCidada" -and
+    $notes -notmatch "mailto:"
 )
 
 Write-Host "`n--- 5. TESTES DE AUTENTICAÇÃO, TELEMETRIA & DASHBOARD ---" -ForegroundColor Yellow
@@ -132,18 +138,20 @@ Assert-Test "Interface Auth: Formulário de Magic Link e validação de código 
     $index -match "id=['`"]auth-otp-token['`"]"
 )
 
-Assert-Test "Interface: Modais de Auth, Onboarding e Dashboard da Curadoria no HTML" (
+Assert-Test "Interface: Modais de Auth, Privacidade e Dashboard CMS (sem onboarding manual)" (
     $index -match "id=['`"]modal-auth['`"]" -and
-    $index -match "id=['`"]modal-onboarding['`"]" -and
+    $index -match "id=['`"]modal-privacidade['`"]" -and
     $index -match "id=['`"]modal-dashboard-curadoria['`"]" -and
     $index -match "id=['`"]dash-ranking-acessos['`"]" -and
-    $index -match "id=['`"]dash-ranking-dwell['`"]"
+    $index -match "id=['`"]dash-ranking-dwell['`"]" -and
+    $index -notmatch "id=['`"]modal-onboarding['`"]"
 )
 
-Assert-Test "Dashboard: Funções de renderização analítica e filtro transversal Morador vs Turista" (
-    $ui -match "function\s+abrirDashboardCuradoria" -and
-    $ui -match "function\s+renderizarGraficosDashboard" -and
-    $ui -match "function\s+filtrarDashboard"
+Assert-Test "Dashboard: Funções de renderização analítica, segmentação real e Mini-CMS" (
+    $dashboard -match "abrirDashboardCuradoria" -and
+    $dashboard -match "renderizarGraficosDashboard" -and
+    $dashboard -match "filtrarDashboard" -and
+    $dashboard -match "agregarMetricasSegmento"
 )
 
 Write-Host "`n--- 6. TESTES DE DEPENDÊNCIAS & PRECACHE PWA ---" -ForegroundColor Yellow
@@ -162,8 +170,14 @@ Assert-Test "PWA: Módulo api.js incluído no ASSETS_ESTRUTURAIS do Service Work
     $sw -match "api\.js"
 )
 
-Assert-Test "PWA: Versão de cache atualizada para museu-recife-v17" (
-    $sw -match "museu-recife-v17"
+Assert-Test "PWA: Versão de cache atualizada para museu-recife-v19 com fontes offline" (
+    $sw -match "museu-recife-v19" -and $sw -match "vendor/fonts/fonts\.css"
+)
+
+Assert-Test "Segurança: .gitignore protege .env e CSP não permite unsafe-inline em script-src" (
+    ((Get-Content ".gitignore" -Raw) -match "\.env") -and
+    ($index -match "script-src\s+'self';") -and
+    ($sync -notmatch "user_metadata\?\.role")
 )
 
 Assert-Test "Arquitetura Modular (untangle-codebase): Submódulos desacoplados de UI presentes" (

@@ -1,16 +1,40 @@
-const CACHE_NAME = 'museu-recife-v17';
+const CACHE_NAME = 'museu-recife-v19';
+const TILE_CACHE_NAME = 'museu-recife-tiles-v1';
+const MAX_CACHED_TILES = 250;
 
 const ASSETS_ESTRUTURAIS = [
     './',
     './index.html',
     './manifest.json',
+    './vendor/fonts/fonts.css',
+    './vendor/fonts/ibm-plex-mono-1.woff2',
+    './vendor/fonts/ibm-plex-mono-2.woff2',
+    './vendor/fonts/ibm-plex-mono-3.woff2',
+    './vendor/fonts/ibm-plex-mono-4.woff2',
+    './vendor/fonts/ibm-plex-mono-5.woff2',
+    './vendor/fonts/ibm-plex-mono-6.woff2',
+    './vendor/fonts/ibm-plex-mono-7.woff2',
+    './vendor/fonts/ibm-plex-mono-8.woff2',
+    './vendor/fonts/ibm-plex-mono-9.woff2',
+    './vendor/fonts/ibm-plex-mono-10.woff2',
+    './vendor/fonts/ibm-plex-mono-11.woff2',
+    './vendor/fonts/ibm-plex-mono-12.woff2',
+    './vendor/fonts/instrument-sans-13.woff2',
+    './vendor/fonts/instrument-sans-14.woff2',
+    './vendor/fonts/newsreader-15.woff2',
+    './vendor/fonts/newsreader-16.woff2',
+    './vendor/fonts/newsreader-17.woff2',
+    './vendor/fonts/material-symbols-outlined-18.woff2',
+    './vendor/leaflet/leaflet.css',
+    './vendor/leaflet/leaflet.js',
+    './css/style.css',
+    './css/tailwind.generated.css',
     './js/schema.js',
     './js/telemetry.js',
     './js/sync.js',
     './js/store.js',
     './js/i18n.js',
     './js/dados.js',
-    './css/style.css',
     './js/map.js',
     './js/routes.js',
     './js/ui/carousel.js',
@@ -25,75 +49,95 @@ const ASSETS_ESTRUTURAIS = [
     './js/config.js',
     './js/api.js',
     './js/app.js',
-    './vendor/leaflet/leaflet.css',
-    './vendor/leaflet/leaflet.js',
     './imagens/icone-192.png',
-    './imagens/icone-512.png',
-    './imagens/Torre_Malakoff.jpg',
-    './imagens/paco_do_frevo_1.jpg',
-    './imagens/paco_do_frevo_2.jpg',
-    './imagens/Parque_das_Esculturas_1.jpg'
+    './imagens/icone-512.png'
 ];
 
-// Instala o Service Worker e armazena os recursos essenciais no cache
+async function limitarCacheTiles(cache) {
+    const keys = await cache.keys();
+    if (keys.length > MAX_CACHED_TILES) {
+        const excesso = keys.length - MAX_CACHED_TILES;
+        await Promise.all(keys.slice(0, excesso).map((k) => cache.delete(k)));
+    }
+}
+
+// Instala o Service Worker e armazena recursos essenciais (incluindo fontes locais)
 self.addEventListener('install', (event) => {
     self.skipWaiting();
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(ASSETS_ESTRUTURAIS).catch(err => {
+            return cache.addAll(ASSETS_ESTRUTURAIS).catch((err) => {
                 console.warn('Algum asset opcional falhou no precache:', err);
             });
         })
     );
 });
 
-// Limpa caches antigos quando uma nova versão for publicada
+// Limpa caches obsoletos mantendo o cache atual de shell e o cache de tiles
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
             return Promise.all(
                 keys.map((key) => {
-                    if (key !== CACHE_NAME) {
+                    if (key !== CACHE_NAME && key !== TILE_CACHE_NAME) {
                         return caches.delete(key);
                     }
+                    return null;
                 })
             );
         }).then(() => self.clients.claim())
     );
 });
 
-// Estratégia de cache: Cache First com fallback de rede para assets locais,
-// e Network First com fallback de cache para recursos externos/tiles
 self.addEventListener('fetch', (event) => {
-    // Apenas intercepta requisições GET
     if (event.request.method !== 'GET') return;
 
+    const url = new URL(event.request.url);
+
+    // Nunca faz cache de chamadas dinâmicas de backend (Supabase Auth/REST) ou roteamento OSRM
+    if (url.hostname.endsWith('.supabase.co') || url.hostname === 'router.project-osrm.org' || url.pathname.startsWith('/api/')) {
+        return;
+    }
+
+    // Cache específico para tiles cartográficos Esri / OpenStreetMap (offline parcial de mapa)
+    if (url.hostname.includes('arcgisonline.com') || url.hostname.includes('openstreetmap')) {
+        event.respondWith(
+            caches.open(TILE_CACHE_NAME).then((tileCache) => {
+                return tileCache.match(event.request).then((cachedTile) => {
+                    if (cachedTile) return cachedTile;
+                    return fetch(event.request).then((networkResponse) => {
+                        if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+                            tileCache.put(event.request, networkResponse.clone()).then(() => limitarCacheTiles(tileCache));
+                        }
+                        return networkResponse;
+                    });
+                });
+            })
+        );
+        return;
+    }
+
+    // Assets da própria origem: Cache First com Stale-While-Revalidate
     event.respondWith(
         caches.match(event.request).then((cachedResponse) => {
             if (cachedResponse) {
-                // Atualiza em background se for uma requisição interna (Stale-While-Revalidate)
-                fetch(event.request).then((networkResponse) => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        caches.open(CACHE_NAME).then((cache) => {
-                            cache.put(event.request, networkResponse);
-                        });
-                    }
-                }).catch(() => { /* Sem conexão, mantém cache */ });
-                
+                if (url.origin === self.location.origin) {
+                    fetch(event.request).then((networkResponse) => {
+                        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse));
+                        }
+                    }).catch(() => {});
+                }
                 return cachedResponse;
             }
 
             return fetch(event.request).then((networkResponse) => {
-                // Se for imagem externa de fallback ou tile de mapa com sucesso, guarda em cache temporário
                 if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
                     const responseClone = networkResponse.clone();
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, responseClone);
-                    });
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
                 }
                 return networkResponse;
             }).catch(() => {
-                // Fallback offline se necessário
                 if (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html')) {
                     return caches.match('./index.html');
                 }

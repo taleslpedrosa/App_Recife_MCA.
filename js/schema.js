@@ -1,4 +1,5 @@
-// Validador e Sanitizador de Schema em Runtime (Camada de Integridade de Dados)
+// Validador, Sanitizador e Normalizador Central de Dados (Runtime Integrity)
+// Projeto: Recife: Museu a Céu Aberto (MCA)
 
 const BoundingBoxRecife = {
     minLat: -8.50,
@@ -8,7 +9,7 @@ const BoundingBoxRecife = {
 };
 
 /**
- * Sanitiza texto removendo quaisquer tags HTML, scripts ou caracteres de controle perigosos
+ * Sanitiza texto removendo tags HTML, scripts e caracteres de controle perigosos (CWE-79)
  */
 function sanitizarString(txt, removerConteudoScripts = false) {
     if (!txt || typeof txt !== 'string') return '';
@@ -20,6 +21,77 @@ function sanitizarString(txt, removerConteudoScripts = false) {
         .replace(/<[^>]*>/g, '') // Remove qualquer tag HTML restante
         .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Remove caracteres de controle
         .trim();
+}
+
+/**
+ * Normaliza coordenadas caso planilhas PT-BR interpretem o ponto como separador de milhar
+ * Ex: -8063155 vira -8.063155 | -34871140 vira -34.87114
+ */
+function normalizarCoordenada(val, isLat = true) {
+    if (val === null || val === undefined || val === '' || isNaN(val)) return 0;
+    let v = Number(val);
+    const limite = isLat ? 35 : 180;
+    while (Math.abs(v) > limite) {
+        v /= 10;
+    }
+    return Number(v.toFixed(6));
+}
+
+function decodificarMojibake(txt) {
+    if (!txt || typeof txt !== 'string') return '';
+    const corrigido = txt
+        .replace(/├º/g, 'ç')
+        .replace(/├®/g, 'é')
+        .replace(/├ú/g, 'ã')
+        .replace(/├┤/g, 'ô')
+        .replace(/├¡/g, 'í')
+        .replace(/├ó/g, 'â')
+        .replace(/├¬/g, 'ê')
+        .replace(/├ás/g, 'às')
+        .replace(/├á/g, 'à')
+        .replace(/├║/g, 'ú')
+        .replace(/├ë/g, 'É')
+        .replace(/├ì/g, 'Í')
+        .replace(/├│/g, 'ó')
+        .replace(/├Á/g, 'õ')
+        .replace(/├½/g, 'ë')
+        .replace(/┬▓/g, '²')
+        .replace(/┬║/g, 'º');
+    return sanitizarString(corrigido);
+}
+
+/**
+ * Converte links legados do Google Drive em URLs diretas ou preserva Storage URLs / locais
+ */
+function converterUrlGoogleDrive(url) {
+    if (!url || typeof url !== 'string') return url;
+    const urlLimpa = url.trim();
+
+    if (urlLimpa.includes('drive.google.com')) {
+        const matchFileD = urlLimpa.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+        const matchId = urlLimpa.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const fileId = matchFileD ? matchFileD[1] : (matchId ? matchId[1] : null);
+        if (fileId) {
+            return `https://lh3.googleusercontent.com/d/${fileId}`;
+        }
+    }
+
+    return urlLimpa;
+}
+
+/**
+ * Sanitiza URLs de imagens aceitando apenas caminhos relativos seguros ou HTTPS válidos
+ */
+function sanitizarUrlImagem(url) {
+    if (!url || typeof url !== 'string') return '';
+    const limpa = url.trim();
+    if (/^(https?:\/\/|\/|\.\/|imagens\/)/i.test(limpa) &&
+        !limpa.includes("'") && !limpa.includes('"') &&
+        !limpa.includes('(') && !limpa.includes(')') &&
+        !limpa.includes(';')) {
+        return limpa;
+    }
+    return '';
 }
 
 /**
@@ -35,9 +107,6 @@ function validarCoordenadasRecife(lat, lng) {
 
 /**
  * Validador e Sanitizador de Schema em Runtime para POIs
- * @param {Object} raw - Objeto bruto vindo de dados.js, Google Sheets ou cache
- * @param {number} fallbackIndex - Índice alternativo caso o ID falhe
- * @returns {{ valido: boolean, poi: Object, erros: string[] }}
  */
 function validarESanitizarPoi(raw, fallbackIndex = 1) {
     const erros = [];
@@ -53,7 +122,7 @@ function validarESanitizarPoi(raw, fallbackIndex = 1) {
     }
 
     // 2. Título
-    const titulo = sanitizarString(raw.titulo || raw.nome, true);
+    const titulo = sanitizarString(raw.titulo || raw.titulo_pt || raw.nome, true);
     if (!titulo) {
         erros.push(`POI ID ${id} sem título`);
     }
@@ -73,7 +142,7 @@ function validarESanitizarPoi(raw, fallbackIndex = 1) {
     }
 
     // 5. Descrição e Observações
-    const descricao = sanitizarString(raw.descricao) || 'Descrição em elaboração pela curadoria.';
+    const descricao = sanitizarString(raw.descricao || raw.descricao_pt) || 'Descrição em elaboração pela curadoria.';
     const observacao = sanitizarString(raw.observacao) || null;
 
     // 6. Tags
@@ -88,20 +157,29 @@ function validarESanitizarPoi(raw, fallbackIndex = 1) {
             .filter(t => t.length > 0 && t !== '#');
     }
 
-    // 7. Imagens
+    // 7. Imagens (strings e metadados opcionais validados via sanitizarUrlImagem)
     let imagens = [];
     if (Array.isArray(raw.imagem)) {
         imagens = raw.imagem
-            .map(img => sanitizarString(img))
+            .map(img => sanitizarUrlImagem(converterUrlGoogleDrive(sanitizarString(img))))
             .filter(img => img.length > 0);
     } else if (typeof raw.imagem === 'string' && raw.imagem.trim() !== '') {
         imagens = raw.imagem.split(',')
-            .map(img => sanitizarString(img))
+            .map(img => sanitizarUrlImagem(converterUrlGoogleDrive(sanitizarString(img))))
             .filter(img => img.length > 0);
     }
 
+    const imagemMeta = Array.isArray(raw.imagemMeta)
+        ? raw.imagemMeta.map(m => ({
+            url: sanitizarUrlImagem(converterUrlGoogleDrive(sanitizarString(m?.url || ''))),
+            legenda: sanitizarString(m?.legenda || ''),
+            credito: sanitizarString(m?.credito || '')
+        })).filter(m => m.url.length > 0)
+        : [];
+
     const poiSanitizado = {
         id,
+        slug: sanitizarString(raw.slug) || `poi-${id}`,
         titulo: titulo || `Monumento Histórico #${id}`,
         tipo,
         categoria,
@@ -110,13 +188,14 @@ function validarESanitizarPoi(raw, fallbackIndex = 1) {
         descricao,
         tags,
         imagem: imagens,
+        imagemMeta,
         observacao,
         ano: raw.ano || raw.year || raw.data || raw.data_inicio || null,
         titulo_en: sanitizarString(raw.titulo_en) || null,
         titulo_es: sanitizarString(raw.titulo_es) || null,
         descricao_en: sanitizarString(raw.descricao_en) || null,
         descricao_es: sanitizarString(raw.descricao_es) || null,
-        audiodescricao: sanitizarString(raw.audiodescricao) || null,
+        audiodescricao: sanitizarString(raw.audiodescricao || raw.audiodescricao_pt) || null,
         audiodescricao_en: sanitizarString(raw.audiodescricao_en) || null,
         audiodescricao_es: sanitizarString(raw.audiodescricao_es) || null
     };

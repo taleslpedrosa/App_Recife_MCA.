@@ -4,6 +4,7 @@
 class TelemetryEngine {
     constructor() {
         this.storageKey = 'recife_mca_telemetria_v1';
+        this.optOutStorageKey = 'recife_mca_optout_telemetria';
         this.activeDwell = null; // { poiId, startTime }
         this.dados = this.carregarDados();
         this.saveTimeout = null;
@@ -70,9 +71,42 @@ class TelemetryEngine {
         }
     }
 
+    isOptOutAtivo() {
+        try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem(this.optOutStorageKey) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    definirOptOut(desativar) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                if (desativar) {
+                    localStorage.setItem(this.optOutStorageKey, '1');
+                    localStorage.removeItem(this.storageKey);
+                } else {
+                    localStorage.removeItem(this.optOutStorageKey);
+                }
+            }
+        } catch (e) {}
+
+        if (desativar) {
+            this.activeDwell = null;
+            this.dados = {
+                poiAcessos: {},
+                poiDwellTimeMs: {},
+                poiAudioPlays: {},
+                buscasSemResultado: [],
+                eventosFila: []
+            };
+        }
+        return this.isOptOutAtivo();
+    }
+
     // Registra visualização de detalhes de um POI
     registrarVisualizacaoPoi(poiId) {
-        if (!poiId) return;
+        if (!poiId || this.isOptOutAtivo()) return;
         const id = String(poiId);
         this.dados.poiAcessos[id] = (this.dados.poiAcessos[id] || 0) + 1;
         this.registrarEvento('poi_view', { poiId: id });
@@ -81,7 +115,7 @@ class TelemetryEngine {
 
     // Registra reprodução do audioguia
     registrarAudioPlay(poiId) {
-        if (!poiId) return;
+        if (!poiId || this.isOptOutAtivo()) return;
         const id = String(poiId);
         this.dados.poiAudioPlays[id] = (this.dados.poiAudioPlays[id] || 0) + 1;
         this.registrarEvento('audio_play', { poiId: id });
@@ -90,7 +124,7 @@ class TelemetryEngine {
 
     // Inicia cronômetro de permanência física (GPS < 75m)
     iniciarDwellTime(poiId) {
-        if (!poiId) return;
+        if (!poiId || this.isOptOutAtivo()) return;
         if (this.activeDwell && this.activeDwell.poiId === poiId) return; // Já monitorando
         
         // Finaliza anterior se houver
@@ -105,6 +139,10 @@ class TelemetryEngine {
     // Finaliza cronômetro de permanência física
     finalizarDwellTime() {
         if (!this.activeDwell) return;
+        if (this.isOptOutAtivo()) {
+            this.activeDwell = null;
+            return;
+        }
 
         const duracaoMs = Date.now() - this.activeDwell.startTime;
         const id = this.activeDwell.poiId;
@@ -119,11 +157,12 @@ class TelemetryEngine {
         this.activeDwell = null;
     }
 
-    // Registra busca por termo
+    // Registra busca por termo (filtrando possíveis dados pessoais acidentais)
     registrarBusca(termo, totalResultados) {
-        if (!termo || typeof termo !== 'string') return;
+        if (this.isOptOutAtivo() || !termo || typeof termo !== 'string') return;
         const limpo = termo.trim().toLowerCase();
-        if (!limpo) return;
+        if (!limpo || limpo.length > 60) return;
+        if (/@/.test(limpo) || /\d{7,}/.test(limpo)) return;
 
         if (totalResultados === 0 && !this.dados.buscasSemResultado.includes(limpo)) {
             this.dados.buscasSemResultado.push(limpo);
@@ -135,9 +174,11 @@ class TelemetryEngine {
     }
 
     registrarEvento(tipo, payload = {}) {
+        if (this.isOptOutAtivo()) return;
+        const payloadSeguro = (payload && typeof payload === 'object') ? payload : {};
         const evento = {
             tipo,
-            payload,
+            payload: payloadSeguro,
             timestamp: new Date().toISOString(),
             perfilVisitante: (typeof syncManager !== 'undefined' && syncManager.perfil) 
                 ? syncManager.perfil.tipoVisitante 
@@ -157,7 +198,7 @@ class TelemetryEngine {
     }
 
     async descarregarFila() {
-        if (this.isEnviandoFila) return;
+        if (this.isEnviandoFila || this.isOptOutAtivo()) return;
         if (!this.dados.eventosFila || this.dados.eventosFila.length === 0) return;
         if (typeof navigator !== 'undefined' && !navigator.onLine) return;
         if (typeof apiClient === 'undefined' || !apiClient.backendUrl) return;

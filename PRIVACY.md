@@ -1,118 +1,59 @@
-# Aviso de Privacidade e Proteção de Dados Pessoais
-### *Recife: Museu a Céu Aberto (MCA)*
+# Aviso de Privacidade e Proteção de Dados
 
-**Última Atualização:** Novembro de 2026  
-**Versão:** 2.0 (Conformidade com a LGPD e GDPR)  
-**Curadoria e Pesquisa:** Tales Pedrosa — Historiador & Pesquisador
+**Projeto:** Recife: Museu a Céu Aberto (MCA)  
+**Curadoria e Encarregado pelo Tratamento de Dados (DPO):** Tales Pedrosa  
+**Contato:** tales.pedrosa@gmail.com  
+**Versão da aplicação documentada:** `museu-recife-v19`  
+**Última atualização:** 27 de novembro de 2026
 
----
+Este documento descreve, em conformidade com a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e princípios de minimização de dados, quais informações são tratadas ao usar o aplicativo, com qual finalidade e como você pode controlá-las.
 
-## 1. Apresentação e Compromisso Ético
+## 1. O que fica apenas no seu aparelho
 
-O projeto **Recife: Museu a Céu Aberto** é uma plataforma cívico-cultural e educativa de cartografia histórica digital interativa, concebida para democratizar o acesso à memória, à arquitetura e ao patrimônio material e imaterial da cidade do Recife (Pernambuco, Brasil).
+Sem criar conta, o aplicativo funciona em modo local no seu navegador (`localStorage`):
 
-Este **Aviso de Privacidade** tem como finalidade informar, com total transparência e simplicidade, como tratamos as informações e os dados quando você navega, explora monumentos históricos ou interage com nossos roteiros e recursos.
+- Carimbos de visita registrados no Passaporte Cultural (`recife_mca_passaporte`).
+- Anotações pessoais de campo por ponto histórico (`recife_mca_nota_<id>`).
+- Fila local de colaborações cidadãs digitadas sem internet (`recife_mca_colab_fila`), apagada automaticamente após envio ao servidor.
+- Preferência de idioma (`pt`, `en`, `es`) e registro de dias ativos locais (`recife_mca_dias_ativos`) para funcionamento do app.
 
-Atuamos em estrita observância à legislação brasileira de proteção de dados — especialmente a **Lei Geral de Proteção de Dados Pessoais (LGPD - Lei Federal nº 13.709/2018)** — e às melhores diretrizes internacionais de governança da informação, como o **Regulamento Geral sobre a Proteção de Dados da União Europeia (GDPR - Regulamento UE 2016/679)**.
+Se você optar por entrar com Google ou Magic Link por e-mail (via Supabase Auth), seus carimbos, notas e perfil sincronizam com sua conta no banco em nuvem para uso entre aparelhos.
 
----
+## 2. Geolocalização e rotas a pé
 
-## 2. Princípio Fundamental: *Privacy by Design* e Arquitetura *Local-First*
+Quando você autoriza o acesso à localização pelo botão "Ativar GPS" ou ao solicitar uma rota:
 
-Diferentemente da maioria das aplicações web e aplicativos comerciais, o **Recife: Museu a Céu Aberto** foi arquitetado sob o paradigma de **Processamento Local no Dispositivo (*Local-First / On-Device Processing*)**:
+- As coordenadas são processadas na memória do navegador para centralizar o mapa, calcular a distância até o ponto selecionado, liberar o carimbo por proximidade (menor ou igual a 75 m) e traçar rotas a pé pelas vias públicas.
+- Para desenhar caminhos seguindo as ruas, os pontos de origem e destino são consultados no serviço público de roteamento OSRM (`router.project-osrm.org`, perfil `foot`), com coordenadas arredondadas para `4` casas decimais (~11 m) e sem envio de nome, e-mail ou identificador pessoal.
+- O aplicativo não grava nem envia histórico contínuo do seu trajeto de deslocamento.
 
-> **A premissa é clara:** Seus dados pertencem a você e residem no seu próprio dispositivo móvel ou computador.
+## 3. Identificação automática de perfil e telemetria estatística
 
-- **Nenhum banco de dados remoto centralizador:** Não coletamos, não vendemos e não transmitimos para servidores remotos as suas preferências de navegação, anotações de diário de campo, histórico de monumentos carimbados ou seu perfil declarativo.
-- **Armazenamento Seguro Local:** As preferências são guardadas estritamente no armazenamento local do seu próprio navegador (`localStorage`), sob seu controle exclusivo.
+Para orientar a gestão pública cultural sobre o perfil de visitação sem exibir formulários manuais ao visitante:
 
----
+- O aplicativo infere automaticamente a categoria aproximada do visitante (`morador`, `turista_nacional` ou `turista_internacional`) combinando sinais amplos de região geográfica (Região Metropolitana do Recife vs. demais áreas), recorrência local de dias ativos e idioma escolhido na interface.
+- Contagens agregadas e anônimas de uso (visualizações de monumentos, reproduções de audiodescrição, carimbos no local, tempo de leitura e termos buscados sem resultado filtrados contra e-mails e sequências numéricas) são enviadas para a infraestrutura Supabase hospedada na região de São Paulo (`sa-east-1`).
+- Você pode desativar completamente o envio e o registro local de telemetria a qualquer momento pela chave "Desativar telemetria estatística anônima" dentro do modal de Privacidade.
+- Um identificador aleatório de sessão/dispositivo gerado localmente acompanha essas contagens apenas quando a telemetria está ativa, sem vínculo automático a nome civil, CPF ou endereço residencial.
 
-## 3. Quais Dados Tratamos e Qual a Sua Finalidade?
+## 4. Colaborações cidadãs enviadas pelo formulário
 
-A tabela a seguir discrimina detalhadamente as categorias de dados manipuladas pela aplicação, suas finalidades e a respectiva base legal segundo a LGPD:
+Quando você preenche o formulário "Colaborar" para sugerir correções históricas, memórias orais ou imagens:
 
-| Categoria de Dado | Descrição e Exemplos | Finalidade no Aplicativo | Onde é Armazenado? | Base Legal (LGPD) |
-|---|---|---|---|---|
-| **Geolocalização (GPS)** | Coordenadas de Latitude e Longitude obtidas via API `navigator.geolocation` do navegador. | Calcular a distância geodésica até os monumentos históricos (fórmula de Haversine) e validar a presença física (< 75 metros) para carimbar o **Passaporte Cultural**. | **Apenas na memória volátil (RAM)** durante o uso. **Nunca** é salva em disco nem enviada a servidores. | Consentimento do Titular (Art. 7º, I da LGPD). |
-| **Perfil Declarativo do Visitante** | Classificação como morador, turista nacional ou internacional; cidade de origem; interesse cultural principal. | Personalização visual da interface e calibração estatística do painel curatorial no próprio dispositivo. | Exclusivamente no `localStorage` do seu navegador (`recife_mca_profile_v1`). | Consentimento / Legítimo Interesse (Art. 7º, I e IX). |
-| **Diário de Campo & Notas Pessoais** | Textos, anotações de campo e reflexões que o usuário decide registrar em cada monumento. | Proporcionar uma ferramenta de estudos e memórias pessoais ao visitante. | Exclusivamente no `localStorage` do seu navegador (`recife_mca_nota_<ID>`). | Consentimento do Titular (Art. 7º, I). |
-| **Passaporte Cultural & Conquistas** | Lista de IDs de pontos de interesse que o visitante carimbou e status de roteiros concluídos. | Gamificação cultural, acompanhamento de progresso e geração do Certificado de Conclusão. | Exclusivamente no `localStorage` do seu navegador (`recife_mca_passaporte`). | Consentimento / Execução de recurso solicitado (Art. 7º, V). |
-| **Telemetria de Uso Local** | Contadores anônimos de cliques em POIs, reproduções do audioguia e tempo de visualização (*Dwell Time*). | Apresentar gráficos de engajamento no painel de inteligência curatorial na sessão local. | Exclusivamente no `localStorage` do seu navegador (`recife_mca_telemetry_v1`). | Legítimo Interesse (Art. 7º, IX) — dados estritamente anônimos. |
-| **Colaboração com a Curadoria** | Nome, e-mail, tipo de contribuição e relato histórico voluntário enviado pelo usuário. | Recebimento de memórias, fotografias e correções históricas da sociedade civil. | Tráfego via seu próprio cliente de e-mail padrão (`mailto:`) para a curadoria. | Consentimento Expresso (Art. 7º, I). |
+- Os dados informados (nome ou apelido, e-mail opcional de retorno, categoria do relato, texto e ponto relacionado) são enviados por requisição direta para a tabela `colaboracoes_cidada` no Supabase.
+- Apenas curadores autenticados têm acesso de leitura e moderação às colaborações enviadas.
 
----
+## 5. Acesso ao painel de métricas e controle de permissões
 
-## 4. Recursos Específicos e Tratamento Técnico
+- Dados analíticos segmentados por perfil de visitante e resultados de busca são restritos a contas com papel de `curador` no Supabase, mediante políticas de segurança em nível de linha (RLS) e views executadas com privilégios do usuário autenticado (`security_invoker`).
+- Nenhuma informação é vendida, cedida a redes de publicidade ou cruzada com corretores de dados. Não utilizamos cookies publicitários nem rastreadores como Google Analytics.
 
-### 4.1. Geolocalização em Tempo Real (GPS)
-- A permissão para acessar a localização geográfica é **opcional**. Você pode explorar integralmente o mapa, ler as pesquisas e escutar o audioguia sem ativar o GPS.
-- Se ativada, a geolocalização é utilizada apenas em tempo real para exibir sua posição no mapa e calcular a proximidade em relação aos monumentos.
-- **Nenhum histórico de trajetos, paradas ou deslocamentos é gravado em servidores ou compartilhado com terceiros.**
+## 6. Direitos do titular (LGPD, Art. 18)
 
-### 4.2. Audioguia por Síntese de Voz Nativa
-- O audioguia utiliza exclusivamente a API nativa do seu navegador (`window.speechSynthesis`), aproveitando as vozes já instaladas no seu sistema operacional (Android, iOS, Windows, macOS, Linux).
-- O aplicativo **não grava a voz do usuário**, não acessa o microfone do dispositivo e não realiza chamadas para serviços externos de geração de áudio.
+A qualquer momento você pode:
 
-### 4.3. Progressive Web App (PWA) e Funcionamento Offline
-- A aplicação utiliza um *Service Worker* (`sw.js`) para armazenar em cache os arquivos estruturais (HTML, CSS, ícones e scripts).
-- Este cache é técnico, serve unicamente para garantir que o mapa e os dados históricos permaneçam acessíveis mesmo quando você estiver sem sinal de internet no Recife Antigo ou em áreas históricas.
+- **Apagar registros locais:** abra "Perfil automático" no menu lateral e clique em "Apagar meus dados locais" para remover passaporte, anotações e identificadores salvos no navegador.
+- **Revogar permissão de localização:** desative o GPS nas permissões do navegador ou sistema operacional.
+- **Solicitar revisão ou exclusão em nuvem:** caso tenha enviado uma colaboração com identificação ou criado conta autenticada, entre em contato pelo e-mail `tales.pedrosa@gmail.com`.
 
----
-
-## 5. Política de Cookies e Rastreamento
-
-> **Nosso compromisso: Zero cookies de rastreamento de terceiros.**
-
-1. **Sem Rastreamento Publicitário:** Não utilizamos Google Analytics, Meta/Facebook Pixel, ferramentas de mapa de calor de terceiros, anunciantes ou corretores de dados (*data brokers*).
-2. **Sem *Fingerprinting*:** Não realizamos técnicas de impressão digital de dispositivo para identificar visitantes através de sites de terceiros.
-3. **Cookies Técnicos Administrativos:** O servidor da aplicação (`server.js`) emite unicamente um cookie técnico (`mca_developer_session`) restrito aos administradores e pesquisadores autorizados da curadoria que possuem credenciais, com atributos rigorosos de segurança (`HttpOnly`, `SameSite=Strict`). Visitantes comuns **não recebem cookies**.
-
----
-
-## 6. Compartilhamento de Dados com Terceiros
-
-O **Recife: Museu a Céu Aberto** **não vende, não aluga, não cede e não compartilha** qualquer dado de usuários com terceiros para fins comerciais ou publicitários.
-
-As únicas conexões de rede estabelecidas pela aplicação são com os seguintes provedores técnicos essenciais para o funcionamento do mapa e do acervo, autorizadas estritamente pela nossa Política de Segurança de Conteúdo (CSP):
-- **OpenStreetMap e CartoDB:** Para o carregamento dos blocos de mapa cartográfico (tiles).
-- **Google Fonts:** Para a renderização tipográfica das fontes *Playfair Display* e *Inter*.
-- **Google Sheets / Google Drive (Modo Somente Leitura):** Para ingestão da planilha pública de dados históricos dos monumentos e fotografias públicas do acervo cultural.
-
----
-
-## 7. Direitos do Titular de Dados (LGPD Art. 18 / GDPR)
-
-A LGPD assegura a você, como titular dos dados, uma série de direitos fundamentais. Veja como você pode exercê-los diretamente na aplicação:
-
-1. **Direito de Acesso e Confirmação:** Você pode consultar a qualquer momento seus dados de perfil, suas notas de campo e seu progresso no Passaporte diretamente na interface do aplicativo.
-2. **Direito de Eliminação e Revogação do Consentimento:** A aplicação oferece uma função nativa de exclusão total. Basta acessar o menu de perfil e clicar em **"Limpar Dados Locais"** (ou limpar os dados de navegação do seu browser) para apagar instantaneamente todas as preferências, notas, estatísticas e carimbos.
-3. **Direito de Portabilidade e Cópia:** As notas salvas ficam legíveis em texto plano no seu próprio navegador e os certificados de conclusão podem ser baixados e compartilhados livremente.
-4. **Direito de Oposição e Não Fornecimento:** O fornecimento de qualquer dado (como preencher o onboarding ou conceder acesso ao GPS) é voluntário e não bloqueia a exploração dos monumentos.
-
----
-
-## 8. Segurança da Informação e Salvaguardas Técnicas
-
-Implementamos medidas técnicas e administrativas aptas a proteger as informações contra acessos não autorizados e situações de risco:
-- **Content Security Policy (CSP):** Cabeçalho de segurança rigoroso que bloqueia a execução de scripts não autorizados e injeções de código malicioso.
-- **Sanitização em Camadas contra DOM XSS (CWE-79):** Todos os textos e parâmetros de busca são purificados antes da inserção na árvore do DOM.
-- **Isolamento de Caminho (*Path Traversal Protection*):** O servidor restringe estritamente o acesso a diretórios públicos pré-autorizados.
-- **Comunicação Criptografada:** Em ambiente de produção, todo o tráfego deve ser trafegado sob o protocolo HTTPS com certificados TLS modernos.
-
----
-
-## 9. Contato do Encarregado de Dados (DPO) e Curadoria
-
-Para esclarecer dúvidas sobre este Aviso de Privacidade, exercer seus direitos de titular ou enviar considerações sobre o tratamento de informações no projeto, entre em contato diretamente com o responsável:
-
-- **Responsável pelo Projeto e Tratamento:** Tales Pedrosa
-- **Papel:** Historiador, Pesquisador e Curador do Recife: Museu a Céu Aberto
-- **Canal de Atendimento / E-mail:** `tales.pedrosa@gmail.com`
-- **Assunto Recomendado:** `[Privacidade MCA] Solicitação de Informações`
-
----
-
-## 10. Atualizações Deste Aviso
-
-Este Aviso de Privacidade poderá ser atualizado periodicamente para refletir aprimoramentos nos recursos da aplicação, novas diretrizes de governança ou alterações na legislação aplicável. Qualquer modificação substancial será informada nesta página e identificada pela data de revisão no cabeçalho.
+Este aviso é atualizado sempre que houver alteração na coleta, armazenamento ou finalidade dos dados do aplicativo, em conjunto com o arquivo [README.md](README.md).

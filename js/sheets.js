@@ -1,113 +1,46 @@
-// Sincronizador de Dados com o Google Sheets (com suporte a Cache Offline PWA)
+// Sincronizador de Dados com Google Sheets (Fallback Secundário Offline-First)
+// Projeto: Recife: Museu a Céu Aberto (MCA)
 
-// ============================================================================
-// CONFIGURAÇÃO DA PLANILHA
-// ID da sua planilha Google compartilhada ("Qualquer pessoa com o link pode ler")
-// ============================================================================
 const GOOGLE_SHEET_ID = '1Enf-dtzc1EF_B0BrCuiPlK2UyBGz4U7DR853O6p0qN0';
-const GOOGLE_SHEET_GID = '0'; // GID da aba (0 = primeira aba)
+const GOOGLE_SHEET_GID = '0';
 
-/**
- * Converte links compartilhados do Google Drive em links diretos de alta velocidade para imagens
- * Ex: https://drive.google.com/file/d/XYZ/view -> https://lh3.googleusercontent.com/d/XYZ
- */
-function converterUrlGoogleDrive(url) {
-    if (!url || typeof url !== 'string') return url;
-    const urlLimpa = url.trim();
-
-    if (urlLimpa.includes('drive.google.com')) {
-        const matchFileD = urlLimpa.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-        const matchId = urlLimpa.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        const fileId = matchFileD ? matchFileD[1] : (matchId ? matchId[1] : null);
-
-        if (fileId) {
-            return `https://lh3.googleusercontent.com/d/${fileId}`;
-        }
+// Reutiliza os utilitários centralizados de js/schema.js mantendo aliases compatíveis
+function sanitizarTexto(txt) {
+    if (typeof sanitizarString === 'function') {
+        return sanitizarString(txt);
     }
-
-    return urlLimpa;
+    if (!txt || typeof txt !== 'string') return '';
+    return txt.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
 }
 
-/**
- * Normaliza e processa o campo de imagem (aceita string, array ou links separados por vírgula)
- */
 function processarImagensPoi(campoImagem) {
     if (!campoImagem) return [];
-    
     let lista = [];
     if (Array.isArray(campoImagem)) {
         lista = campoImagem;
     } else if (typeof campoImagem === 'string') {
         lista = campoImagem.split(',').map(s => s.trim()).filter(Boolean);
     }
-
-    return lista.map(converterUrlGoogleDrive);
+    return lista.map(url => (typeof converterUrlGoogleDrive === 'function' ? converterUrlGoogleDrive(url) : url));
 }
 
-/**
- * Sanitiza texto removendo quaisquer tags HTML, scripts ou entidades maliciosas (Sanitização em Camadas)
- */
-function sanitizarTexto(txt) {
-    if (!txt || typeof txt !== 'string') return '';
-    return txt
-        .replace(/<[^>]*>/g, '') // Remove qualquer tag HTML
-        .replace(/[\u0000-\u001F\u007F-\u009F]/g, '') // Remove caracteres de controle
-        .trim();
-}
-
-/**
- * Decodifica texto que tenha sofrido 'mojibake' (corrupção de acentuação na importação de planilhas)
- */
 function decodificarTextoPlanilha(txt) {
-    if (!txt || typeof txt !== 'string') return '';
-    const corrigido = txt
-        .replace(/├º/g, 'ç')
-        .replace(/├®/g, 'é')
-        .replace(/├ú/g, 'ã')
-        .replace(/├┤/g, 'ô')
-        .replace(/├¡/g, 'í')
-        .replace(/├ó/g, 'â')
-        .replace(/├¬/g, 'ê')
-        .replace(/├ás/g, 'às')
-        .replace(/├á/g, 'à')
-        .replace(/├║/g, 'ú')
-        .replace(/├ë/g, 'É')
-        .replace(/├ì/g, 'Í')
-        .replace(/├│/g, 'ó')
-        .replace(/├Á/g, 'õ')
-        .replace(/├½/g, 'ë')
-        .replace(/┬▓/g, '²')
-        .replace(/┬║/g, 'º');
-    return sanitizarTexto(corrigido);
-}
-
-/**
- * Normaliza coordenadas geográficas caso a planilha brasileira tenha interpretado o ponto como separador de milhar
- * Ex: -8063155 vira -8.063155 | -34871140 vira -34.87114
- */
-function normalizarCoordenada(val, isLat = true) {
-    if (val === null || val === undefined || isNaN(val)) return 0;
-    let v = Number(val);
-    const limite = isLat ? 35 : 180; // Latitude de Recife ~ -8.06 (não ultrapassa 35 no Brasil)
-    while (Math.abs(v) > limite) {
-        v /= 10;
+    if (typeof decodificarMojibake === 'function') {
+        return decodificarMojibake(txt);
     }
-    return Number(v.toFixed(6));
+    return sanitizarTexto(txt);
 }
 
-/**
- * Converte a resposta GViz (Google Visualization JSON) em uma lista de POIs estruturada
- */
 function parseGVizParaPois(textoGViz) {
     const match = textoGViz.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);/);
     if (!match || !match[1]) {
-        throw new Error("Formato de resposta do Google Sheets inválido.");
+        throw new Error('Formato de resposta do Google Sheets inválido.');
     }
 
     const payload = JSON.parse(match[1]);
     const tabela = payload.table;
     if (!tabela || !tabela.rows) {
-        throw new Error("Tabela do Google Sheets sem dados.");
+        throw new Error('Tabela do Google Sheets sem dados.');
     }
 
     const poisConvertidos = [];
@@ -123,44 +56,41 @@ function parseGVizParaPois(textoGViz) {
 
         const idNum = parseInt(getVal(0), 10) || (index + 1);
         const tituloBruto = getVal(1);
-        if (!tituloBruto) return; // Pula linhas vazias
+        if (!tituloBruto) return;
 
         const titulo = decodificarTextoPlanilha(tituloBruto);
         const tipo = decodificarTextoPlanilha(getVal(2));
         const categoria = decodificarTextoPlanilha(getVal(3));
-        
+
         const rawLat = parseFloat(getVal(4).replace(',', '.'));
         const rawLng = parseFloat(getVal(5).replace(',', '.'));
-        const lat = normalizarCoordenada(rawLat, true);
-        const lng = normalizarCoordenada(rawLng, false);
+        const lat = typeof normalizarCoordenada === 'function' ? normalizarCoordenada(rawLat, true) : rawLat;
+        const lng = typeof normalizarCoordenada === 'function' ? normalizarCoordenada(rawLng, false) : rawLng;
 
         const descricao = decodificarTextoPlanilha(getVal(6));
         const rawTags = getVal(7);
         const rawImagem = getVal(8);
         const observacao = decodificarTextoPlanilha(getVal(9));
 
-        // Processa tags (separadas por vírgula na célula e limpa acentos)
         const tags = rawTags
             ? rawTags.split(',').map(t => decodificarTextoPlanilha(t.trim())).filter(Boolean)
             : [];
 
-        // Processa imagens (suporte a fotos no Google Drive ou pasta imagens/)
         const imagem = processarImagensPoi(rawImagem);
 
         const poiBruto = {
             id: idNum,
-            titulo: titulo,
+            titulo,
             tipo: tipo || null,
             categoria: categoria || '',
-            lat: lat,
-            lng: lng,
-            descricao: descricao,
-            tags: tags,
-            imagem: imagem,
+            lat,
+            lng,
+            descricao,
+            tags,
+            imagem,
             observacao: observacao || null
         };
 
-        // Validação e Sanitização de Schema em Runtime
         if (typeof validarESanitizarPoi === 'function') {
             const res = validarESanitizarPoi(poiBruto, index + 1);
             if (res.poi) poisConvertidos.push(res.poi);
@@ -172,14 +102,7 @@ function parseGVizParaPois(textoGViz) {
     return poisConvertidos;
 }
 
-/**
- * Inicializador da sincronização:
- * 1. Carrega imediatamente do localStorage se houver dados salvos anteriormente.
- * 2. Em segundo plano, busca a planilha no Google Sheets.
- * 3. Se houver conexão e sucesso, atualiza o mapa e o cache local.
- */
 async function inicializarGoogleSheets() {
-    // 1. Tenta carregar do cache local para resposta instantânea
     const cacheLocal = localStorage.getItem('mca_recife_pois_cache');
     if (cacheLocal) {
         try {
@@ -194,13 +117,11 @@ async function inicializarGoogleSheets() {
                 if (typeof inicializarFiltros === 'function') inicializarFiltros();
             }
         } catch (e) {
-            console.warn("Cache local corrompido, usando fallback estático:", e);
+            console.warn('Cache local corrompido, usando fallback estático:', e);
         }
     }
 
-    // 2. Se não houver ID configurado, mantém os dados do dados.js
     if (!GOOGLE_SHEET_ID || GOOGLE_SHEET_ID.trim() === '') {
-        console.log("Google Sheets ID não configurado. Utilizando dados locais de dados.js");
         if (typeof store !== 'undefined' && typeof pois !== 'undefined' && store.setPois) {
             store.setPois(pois);
             if (typeof inicializarFiltros === 'function') inicializarFiltros();
@@ -209,7 +130,6 @@ async function inicializarGoogleSheets() {
         return;
     }
 
-    // 3. Busca a planilha em segundo plano
     try {
         const url = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq?tqx=out:json&gid=${GOOGLE_SHEET_GID}`;
         const resposta = await fetch(url);
@@ -225,12 +145,10 @@ async function inicializarGoogleSheets() {
                 window.pois = novosPois;
             }
             localStorage.setItem('mca_recife_pois_cache', JSON.stringify(window.pois));
-            
-            // Atualiza a interface reativamente
+
             if (typeof renderMarkers === 'function') renderMarkers(window.pois);
             if (typeof inicializarFiltros === 'function') inicializarFiltros();
 
-            // Sincronização Reativa do Deep Link e POI Aberto (Resolve REL-01)
             if (typeof openedPoi !== 'undefined' && openedPoi) {
                 const poiAtualizado = window.pois.find(p => p.id === openedPoi.id);
                 if (poiAtualizado && typeof abrirDetalhesPoi === 'function') {
@@ -240,13 +158,10 @@ async function inicializarGoogleSheets() {
                 verificarDeepLink();
             }
 
-            // Dispara evento global desacoplado para a arquitetura reativa
             document.dispatchEvent(new CustomEvent('mca:dados-atualizados', { detail: { pois: window.pois } }));
-            console.log(`Sincronização concluída: ${novosPois.length} POIs carregados do Google Sheets.`);
         }
     } catch (err) {
-        console.warn("Não foi possível conectar ao Google Sheets (modo offline ou erro):", err);
-        // Fallback local garantido: falha no Google Sheets nao pode remover os POIs.
+        console.warn('Não foi possível conectar ao Google Sheets (modo offline ou erro):', err);
         if (typeof store !== 'undefined' && typeof pois !== 'undefined' && store.setPois) {
             store.setPois(pois);
             if (typeof inicializarFiltros === 'function') inicializarFiltros();

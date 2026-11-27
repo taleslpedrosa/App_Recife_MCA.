@@ -4,7 +4,9 @@
   "scripts": {
     "build:css": "tailwindcss -i ./css/tailwind.css -o ./css/tailwind.generated.css --minify",
     "watch:css": "tailwindcss -i ./css/tailwind.css -o ./css/tailwind.generated.css --watch",
-    "serve": "node server.js"
+    "serve": "node server.js",
+    "sync:catalog": "node scripts/sync_catalog.js",
+    "test": "node tests/run_all.js"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"

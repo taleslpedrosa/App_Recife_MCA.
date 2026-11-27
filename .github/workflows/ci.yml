@@ -1,0 +1,33 @@
+name: CI - Recife Museu a Céu Aberto
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependências de build
+        run: npm ci
+
+      - name: Compilar Tailwind CSS
+        run: npm run build:css
+
+      - name: Verificar sincronização do catálogo CSV
+        run: node scripts/sync_catalog.js --check
+
+      - name: Executar suíte de testes e governança
+        run: npm test

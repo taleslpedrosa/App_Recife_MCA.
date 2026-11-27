@@ -1,267 +1,254 @@
-// Sistema de Internacionalização (i18n) - Suporte a Português, English e Español
+// Gerenciador de Internacionalização (PT-BR, EN, ES)
+// Projeto: Recife: Museu a Céu Aberto (MCA)
 
-const traducoes = {
+const DICIONARIO_TRADUCOES = {
     pt: {
-        tituloApp: "Recife",
-        subtituloApp: "Museu a Céu Aberto",
-        btnAcervo: "Catálogo",
-        sairRota: "Sair da Rota",
-        carregandoAcervo: "Carregando acervo...",
-        locaisExibidos: "locais exibidos",
-        localExibido: "local exibido",
-        pontosNoRoteiro: "pontos",
-        catalogoTitulo: "Catálogo",
-        roteirosSugeridos: "Roteiros Sugeridos",
-        perfilLocal: "Perfil local",
-        perfilLocalDesc: "Seu perfil e suas visitas ficam salvos somente neste dispositivo. A conexão com o Google ainda não está disponível.",
-        configurarPerfilLocal: "Configurar perfil local",
-        editarPerfil: "Editar perfil",
-        apagarDadosLocais: "Apagar meus dados locais",
-        idioma: "Idioma",
-        locaisCarimbados: "Locais carimbados",
-        origensTitulo: "Origens do Recife",
-        origensSub: "Onde a cidade começou",
-        sagradoTitulo: "Recife Sagrado",
-        sagradoSub: "Templos e história da fé",
-        poesiaTitulo: "Circuito da Poesia",
-        poesiaSub: "Monumentos literários",
-        pesquisarPorNome: "Pesquisar por nome",
-        placeholderBusca: "Via, estátua ou prédio...",
-        epocaHistorica: "Época Histórica",
-        todasEpocas: "Todas as Épocas",
-        epocaColonia: "Séc. XVI-XVII (Colônia)",
-        epocaBarroco: "Séc. XVIII-XIX (Império)",
-        epocaModerno: "Séc. XX (Moderno)",
-        categorias: "Categorias",
-        tags: "Tags",
-        todas: "Todas",
-        verMais: "Ver mais",
-        verMenos: "Menos",
-        modeloCartografico: "Modelo Cartográfico",
-        mapaTuristico: "Turístico",
-        mapaClassico: "Clássico",
-        mapaAltoContraste: "Alto contraste",
-        sobreProjeto: "Sobre",
-        passaporteTitulo: "Passaporte",
-        passaporteDesc: "Locais visitados e progresso nos roteiros",
-        btnCarimbar: "Carimbar visita no Passaporte",
-        btnCarimbado: "Local carimbado no Passaporte",
-        voceEstaAqui: "Você está neste local histórico. Carimbe sua visita",
-        ouvirAudio: "Ouvir",
-        pararAudio: "Parar",
-        compartilhar: "Compartilhar",
-        comoChegarMaps: "Maps",
-        comoChegarAqui: "Rota",
-        buscandoGps: "Buscando GPS",
-        gpsIndisponivel: "GPS indisponível",
-        gpsNaoSuportado: "GPS não suportado",
-        distanciaIndisponivel: "Distância indisponível",
-        suasNotas: "Notas de campo",
-        placeholderNotas: "Escreva suas notas sobre este local",
-        descNotas: "Impressões da visita salvas apenas neste dispositivo.",
-        salvarNota: "Salvar nota",
-        limparNota: "Limpar",
-        notaSalva: "Salvo",
-        notaExcluida: "Removida",
-        colaborarChamada: "Tem memórias ou documentos deste lugar?",
-        btnColaborar: "Colaborar",
-        certificadoTitulo: "Certificado de conclusão",
-        certificadoParabens: "Registro de conclusão integral do percurso histórico no Recife.",
-        fechar: "Fechar"
+        tituloPrincipal: 'Recife: Museu a Céu Aberto',
+        subtituloPrincipal: 'Patrimônio Cultural e Arquitetônico',
+        catalogoTitulo: 'Catálogo',
+        btnAcervo: 'Catálogo',
+        passaporteTitulo: 'Passaporte',
+        passaporteDesc: 'Locais visitados e progresso nos roteiros',
+        locaisCarimbados: 'Locais carimbados',
+        sairRota: 'Sair da rota',
+        roteirosSugeridos: 'Roteiros sugeridos',
+        origensTitulo: 'Origens do Recife',
+        origensSub: 'Onde a cidade começou',
+        sagradoTitulo: 'Recife Sagrado',
+        sagradoSub: 'Templos e história da fé',
+        poesiaTitulo: 'Circuito da Poesia',
+        poesiaSub: 'Monumentos literários',
+        pesquisarPorNome: 'Pesquisar',
+        placeholderBusca: 'Nome ou endereço',
+        epocaHistorica: 'Época histórica',
+        categorias: 'Categorias',
+        todas: 'Todas',
+        pontosNoRoteiro: 'pontos',
+        verMais: 'Ver mais',
+        verMenos: 'Menos',
+        modeloCartografico: 'Modelo cartográfico',
+        mapaTuristico: 'Turístico',
+        mapaClassico: 'Clássico',
+        mapaAltoContraste: 'Alto contraste',
+        idioma: 'Idioma',
+        perfilLocal: 'Perfil automático',
+        perfilLocalDesc: 'Identificação automática no aparelho, sem necessidade de formulário.',
+        sobreProjeto: 'Sobre',
+        voceEstaAqui: 'Você está neste local histórico. Carimbe sua visita',
+        comoChegarMaps: 'Maps',
+        comoChegarAqui: 'Rota',
+        btnCarimbar: 'Carimbar visita no Passaporte',
+        btnCarimbado: 'Local carimbado no Passaporte',
+        suasNotas: 'Notas de campo',
+        descNotas: 'Impressões da visita salvas apenas neste dispositivo.',
+        limparNota: 'Limpar',
+        salvarNota: 'Salvar nota',
+        colaborarChamada: 'Tem memórias ou documentos deste lugar?',
+        btnColaborar: 'Colaborar',
+        apagarDadosLocais: 'Apagar meus dados locais',
+        minhaLocalizacao: 'Ativar GPS',
+        gpsAtivo: 'GPS ativo',
+        gpsSolicitando: 'Buscando GPS',
+        gpsNegado: 'Permitir GPS',
+        rotaPedestreOsrm: 'Rota a pé pelas ruas',
+        rotaOffline: 'Rota aproximada (sem rede)',
+        circuitosRelacionados: 'Circuitos relacionados',
+        enviarColaboracao: 'Enviar contribuição',
+        colaboracaoEnviada: 'Colaboração enviada para análise da curadoria. Obrigado.',
+        colaboracaoOffline: 'Sem conexão no momento. Seu relato foi salvo no dispositivo e será enviado ao reconectar.',
+        perfilAutomaticoLabel: 'Perfil identificado automaticamente',
+        morador: 'Morador do Recife',
+        turistaNacional: 'Visitante nacional',
+        turistaInternacional: 'Visitante internacional',
+        naoDefinido: 'Em identificação automática',
+        compartilhar: 'Compartilhar',
+        fechar: 'Fechar'
     },
     en: {
-        tituloApp: "Recife",
-        subtituloApp: "Open-Air Museum",
-        btnAcervo: "Catalog",
-        sairRota: "Exit Route",
-        carregandoAcervo: "Loading collection...",
-        locaisExibidos: "places displayed",
-        localExibido: "place displayed",
-        pontosNoRoteiro: "stops",
-        catalogoTitulo: "Catalog",
-        roteirosSugeridos: "Suggested Tours",
-        perfilLocal: "Local profile",
-        perfilLocalDesc: "Your profile and visits are saved only on this device. Google sign-in is not available yet.",
-        configurarPerfilLocal: "Set up local profile",
-        editarPerfil: "Edit profile",
-        apagarDadosLocais: "Delete my local data",
-        idioma: "Language",
-        locaisCarimbados: "Stamped places",
-        origensTitulo: "Origins of Recife",
-        origensSub: "Where the city began",
-        sagradoTitulo: "Sacred Recife",
-        sagradoSub: "Temples & history of faith",
-        poesiaTitulo: "Poetry Circuit",
-        poesiaSub: "Literary monuments",
-        pesquisarPorNome: "Search by name",
-        placeholderBusca: "Street, statue or building...",
-        epocaHistorica: "Historical Era",
-        todasEpocas: "All Eras",
-        epocaColonia: "16th-17th Cent. (Colonial)",
-        epocaBarroco: "18th-19th Cent. (Empire)",
-        epocaModerno: "20th Cent. (Modern)",
-        categorias: "Categories",
-        tags: "Tags",
-        todas: "All",
-        verMais: "See more",
-        verMenos: "Less",
-        modeloCartografico: "Map Style",
-        mapaTuristico: "Touristic",
-        mapaClassico: "Classic",
-        mapaAltoContraste: "High contrast",
-        sobreProjeto: "About",
-        passaporteTitulo: "Passport",
-        passaporteDesc: "Visited places and tour progress",
-        btnCarimbar: "Stamp visit in Passport",
-        btnCarimbado: "Location stamped in Passport",
-        voceEstaAqui: "You are at this historical site. Stamp your visit",
-        ouvirAudio: "Listen",
-        pararAudio: "Stop",
-        compartilhar: "Share",
-        comoChegarMaps: "Maps",
-        comoChegarAqui: "Route",
-        buscandoGps: "Acquiring GPS",
-        gpsIndisponivel: "GPS unavailable",
-        gpsNaoSuportado: "GPS not supported",
-        distanciaIndisponivel: "Distance unavailable",
-        suasNotas: "Field notes",
-        placeholderNotas: "Write your visit notes here",
-        descNotas: "Saved privately on this device.",
-        salvarNota: "Save note",
-        limparNota: "Clear",
-        notaSalva: "Saved",
-        notaExcluida: "Removed",
-        colaborarChamada: "Do you have stories or photos of this place?",
-        btnColaborar: "Contribute",
-        certificadoTitulo: "Certificate of completion",
-        certificadoParabens: "Record of full completion of this Recife historical route.",
-        fechar: "Close"
+        tituloPrincipal: 'Recife: Open-Air Museum',
+        subtituloPrincipal: 'Cultural & Architectural Heritage',
+        catalogoTitulo: 'Catalog',
+        btnAcervo: 'Catalog',
+        passaporteTitulo: 'Passport',
+        passaporteDesc: 'Visited places and trail progress',
+        locaisCarimbados: 'Stamped landmarks',
+        sairRota: 'Exit trail',
+        roteirosSugeridos: 'Curated trails',
+        origensTitulo: 'Origins of Recife',
+        origensSub: 'Where the city began',
+        sagradoTitulo: 'Sacred Recife',
+        sagradoSub: 'Temples and history of faith',
+        poesiaTitulo: 'Poetry Trail',
+        poesiaSub: 'Literary monuments',
+        pesquisarPorNome: 'Search',
+        placeholderBusca: 'Name or address',
+        epocaHistorica: 'Historical era',
+        categorias: 'Categories',
+        todas: 'All',
+        pontosNoRoteiro: 'stops',
+        verMais: 'Show more',
+        verMenos: 'Show less',
+        modeloCartografico: 'Map style',
+        mapaTuristico: 'Tourist',
+        mapaClassico: 'Classic',
+        mapaAltoContraste: 'High contrast',
+        idioma: 'Language',
+        perfilLocal: 'Automatic profile',
+        perfilLocalDesc: 'Automatically detected on device without manual forms.',
+        sobreProjeto: 'About',
+        voceEstaAqui: 'You are at this historic site. Stamp your visit',
+        comoChegarMaps: 'Maps',
+        comoChegarAqui: 'Walk route',
+        btnCarimbar: 'Stamp visit in Passport',
+        btnCarimbado: 'Stamped in Passport',
+        suasNotas: 'Field notes',
+        descNotas: 'Personal impressions saved locally on this device.',
+        limparNota: 'Clear',
+        salvarNota: 'Save note',
+        colaborarChamada: 'Do you have memories or documents of this place?',
+        btnColaborar: 'Contribute',
+        apagarDadosLocais: 'Clear my local data',
+        minhaLocalizacao: 'Enable GPS',
+        gpsAtivo: 'GPS active',
+        gpsSolicitando: 'Locating GPS',
+        gpsNegado: 'Allow GPS',
+        rotaPedestreOsrm: 'Walking route via streets',
+        rotaOffline: 'Approximate route (offline)',
+        circuitosRelacionados: 'Related trails',
+        enviarColaboracao: 'Send contribution',
+        colaboracaoEnviada: 'Contribution submitted for curator review. Thank you.',
+        colaboracaoOffline: 'Offline right now. Saved locally and will sync when back online.',
+        perfilAutomaticoLabel: 'Automatically detected profile',
+        morador: 'Recife resident',
+        turistaNacional: 'Domestic visitor',
+        turistaInternacional: 'International visitor',
+        naoDefinido: 'Detecting automatically',
+        compartilhar: 'Share',
+        fechar: 'Close'
     },
     es: {
-        tituloApp: "Recife",
-        subtituloApp: "Museo a Cielo Abierto",
-        btnAcervo: "Catálogo",
-        sairRota: "Salir de la Ruta",
-        carregandoAcervo: "Cargando acervo...",
-        locaisExibidos: "lugares mostrados",
-        localExibido: "lugar mostrado",
-        pontosNoRoteiro: "puntos",
-        catalogoTitulo: "Catálogo",
-        roteirosSugeridos: "Rutas Sugeridas",
-        perfilLocal: "Perfil local",
-        perfilLocalDesc: "Tu perfil y tus visitas se guardan solo en este dispositivo. El acceso con Google aún no está disponible.",
-        configurarPerfilLocal: "Configurar perfil local",
-        editarPerfil: "Editar perfil",
-        apagarDadosLocais: "Borrar mis datos locales",
-        idioma: "Idioma",
-        locaisCarimbados: "Lugares sellados",
-        origensTitulo: "Orígenes de Recife",
-        origensSub: "Donde nació la ciudad",
-        sagradoTitulo: "Recife Sagrado",
-        sagradoSub: "Templos e historia de fe",
-        poesiaTitulo: "Circuito de la Poesía",
-        poesiaSub: "Monumentos literarios",
-        pesquisarPorNome: "Buscar por nombre",
-        placeholderBusca: "Calle, estatua o edificio...",
-        epocaHistorica: "Época Histórica",
-        todasEpocas: "Todas las Épocas",
-        epocaColonia: "Siglo XVI-XVII (Colonia)",
-        epocaBarroco: "Siglo XVIII-XIX (Imperio)",
-        epocaModerno: "Siglo XX (Moderno)",
-        categorias: "Categorías",
-        tags: "Etiquetas",
-        todas: "Todas",
-        verMais: "Ver más",
-        verMenos: "Menos",
-        modeloCartografico: "Modelo Cartográfico",
-        mapaTuristico: "Turístico",
-        mapaClassico: "Clásico",
-        mapaAltoContraste: "Alto contraste",
-        sobreProjeto: "Acerca de",
-        passaporteTitulo: "Pasaporte",
-        passaporteDesc: "Lugares visitados y progreso de rutas",
-        btnCarimbar: "Sellar visita en Pasaporte",
-        btnCarimbado: "Lugar sellado en el Pasaporte",
-        voceEstaAqui: "Estás en este sitio histórico. Sella tu visita",
-        ouvirAudio: "Escuchar",
-        pararAudio: "Detener",
-        compartilhar: "Compartir",
-        comoChegarMaps: "Maps",
-        comoChegarAqui: "Ruta",
-        buscandoGps: "Buscando GPS",
-        gpsIndisponivel: "GPS no disponible",
-        gpsNaoSuportado: "GPS no soportado",
-        distanciaIndisponivel: "Distancia no disponible",
-        suasNotas: "Notas de campo",
-        placeholderNotas: "Escribe tus notas sobre este lugar",
-        descNotas: "Guardado solo en este dispositivo.",
-        salvarNota: "Guardar nota",
-        limparNota: "Borrar",
-        notaSalva: "Guardado",
-        notaExcluida: "Eliminada",
-        colaborarChamada: "¿Tiene memorias o fotografías de este lugar?",
-        btnColaborar: "Colaborar",
-        certificadoTitulo: "Certificado de conclusión",
-        certificadoParabens: "Registro de conclusión integral del recorrido histórico en Recife.",
-        fechar: "Cerrar"
+        tituloPrincipal: 'Recife: Museo a Cielo Abierto',
+        subtituloPrincipal: 'Patrimonio Cultural y Arquitectónico',
+        catalogoTitulo: 'Catálogo',
+        btnAcervo: 'Catálogo',
+        passaporteTitulo: 'Pasaporte',
+        passaporteDesc: 'Lugares visitados y progreso en las rutas',
+        locaisCarimbados: 'Lugares sellados',
+        sairRota: 'Salir de la ruta',
+        roteirosSugeridos: 'Rutas sugeridas',
+        origensTitulo: 'Orígenes de Recife',
+        origensSub: 'Donde comenzó la ciudad',
+        sagradoTitulo: 'Recife Sagrado',
+        sagradoSub: 'Templos e historia de la fe',
+        poesiaTitulo: 'Circuito de la Poesía',
+        poesiaSub: 'Monumentos literarios',
+        pesquisarPorNome: 'Buscar',
+        placeholderBusca: 'Nombre o dirección',
+        epocaHistorica: 'Época histórica',
+        categorias: 'Categorías',
+        todas: 'Todas',
+        pontosNoRoteiro: 'puntos',
+        verMais: 'Ver más',
+        verMenos: 'Ver menos',
+        modeloCartografico: 'Estilo de mapa',
+        mapaTuristico: 'Turístico',
+        mapaClassico: 'Clásico',
+        mapaAltoContraste: 'Alto contraste',
+        idioma: 'Idioma',
+        perfilLocal: 'Perfil automático',
+        perfilLocalDesc: 'Identificación automática en el dispositivo sin formularios.',
+        sobreProjeto: 'Sobre',
+        voceEstaAqui: 'Estás en este sitio histórico. Sella tu visita',
+        comoChegarMaps: 'Maps',
+        comoChegarAqui: 'Ruta',
+        btnCarimbar: 'Sellar visita en el Pasaporte',
+        btnCarimbado: 'Lugar sellado en el Pasaporte',
+        suasNotas: 'Notas de campo',
+        descNotas: 'Impresiones de la visita guardadas solo en este dispositivo.',
+        limparNota: 'Limpiar',
+        salvarNota: 'Guardar nota',
+        colaborarChamada: '¿Tienes memorias o documentos de este lugar?',
+        btnColaborar: 'Colaborar',
+        apagarDadosLocais: 'Borrar mis datos locales',
+        minhaLocalizacao: 'Activar GPS',
+        gpsAtivo: 'GPS activo',
+        gpsSolicitando: 'Buscando GPS',
+        gpsNegado: 'Permitir GPS',
+        rotaPedestreOsrm: 'Ruta a pie por las calles',
+        rotaOffline: 'Ruta aproximada (sin conexión)',
+        circuitosRelacionados: 'Circuitos relacionados',
+        enviarColaboracao: 'Enviar contribución',
+        colaboracaoEnviada: 'Colaboración enviada para revisión de curaduría. Gracias.',
+        colaboracaoOffline: 'Sin conexión ahora. Guardada localmente para envío automático.',
+        perfilAutomaticoLabel: 'Perfil identificado automáticamente',
+        morador: 'Residente de Recife',
+        turistaNacional: 'Visitante nacional',
+        turistaInternacional: 'Visitante internacional',
+        naoDefinido: 'Identificación automática',
+        compartilhar: 'Compartir',
+        fechar: 'Cerrar'
     }
 };
 
 class I18nManager {
     constructor() {
-        this.idiomaAtual = localStorage.getItem('recife_mca_idioma') || 'pt';
-        if (!traducoes[this.idiomaAtual]) {
-            this.idiomaAtual = 'pt';
-        }
+        const salvo = typeof localStorage !== 'undefined' ? localStorage.getItem('recife_mca_idioma') : null;
+        this.idioma = salvo && DICIONARIO_TRADUCOES[salvo] ? salvo : 'pt';
     }
 
     getIdioma() {
-        return this.idiomaAtual;
+        return this.idioma;
     }
 
     setIdioma(lang) {
-        if (!traducoes[lang]) return;
-        this.idiomaAtual = lang;
-        localStorage.setItem('recife_mca_idioma', lang);
-        this.aplicarTraducoes();
-
-        // Notifica o Store se disponível
-        if (typeof store !== 'undefined' && store.setIdioma) {
-            store.setIdioma(lang);
+        if (!DICIONARIO_TRADUCOES[lang]) return;
+        this.idioma = lang;
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('recife_mca_idioma', lang);
         }
+        this.aplicarNoDom();
     }
 
     t(chave) {
-        const pacote = traducoes[this.idiomaAtual] || traducoes.pt;
-        return pacote[chave] || traducoes.pt[chave] || chave;
+        const dict = DICIONARIO_TRADUCOES[this.idioma] || DICIONARIO_TRADUCOES.pt;
+        return dict[chave] || DICIONARIO_TRADUCOES.pt[chave] || chave;
+    }
+
+    aplicarNoDom() {
+        if (typeof document === 'undefined') return;
+        document.documentElement.lang = this.idioma === 'pt' ? 'pt-BR' : this.idioma;
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const chave = el.getAttribute('data-i18n');
+            if (chave) el.innerText = this.t(chave);
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            const chave = el.getAttribute('data-i18n-placeholder');
+            if (chave) el.placeholder = this.t(chave);
+        });
+
+        document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+            const chave = el.getAttribute('data-i18n-aria-label');
+            if (chave) el.setAttribute('aria-label', this.t(chave));
+        });
     }
 
     aplicarTraducoes() {
-        // Traduz elementos com atributo data-i18n
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const chave = el.getAttribute('data-i18n');
-            const texto = this.t(chave);
-            if (texto) el.textContent = texto;
-        });
-
-        // Traduz placeholders de inputs com data-i18n-placeholder
-        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-            const chave = el.getAttribute('data-i18n-placeholder');
-            const texto = this.t(chave);
-            if (texto) el.setAttribute('placeholder', texto);
-        });
-
-        // Atualiza botões de idioma na barra
-        ['pt', 'en', 'es'].forEach(l => {
-            const btn = document.getElementById(`btn-lang-${l}`);
-            if (!btn) return;
-            if (l === this.idiomaAtual) {
-                btn.className = "navbar-lang h-7 px-2.5 text-xs font-medium rounded-md bg-paper-card text-ink shadow-[0_1px_2px_rgba(31,27,22,0.06)] transition-colors duration-150";
-            } else {
-                btn.className = "navbar-lang h-7 px-2.5 text-xs font-normal rounded-md text-ink-muted hover:text-ink transition-colors duration-150";
-            }
-        });
+        return this.aplicarNoDom();
     }
 }
 
 const i18n = new I18nManager();
+const traducoes = DICIONARIO_TRADUCOES;
+
+if (typeof window !== 'undefined') {
+    window.i18n = i18n;
+    window.traducoes = DICIONARIO_TRADUCOES;
+    window.I18nManager = I18nManager;
+    document.addEventListener('DOMContentLoaded', () => i18n.aplicarNoDom());
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { I18nManager, i18n, DICIONARIO_TRADUCOES, traducoes };
+}

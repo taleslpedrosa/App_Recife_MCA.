@@ -1,10 +1,12 @@
-// Gerenciador de Estado Reativo e EventBus (Arquitetura Desacoplada)
+// Gerenciador de Estado Reativo e EventBus (Fonte Única da Verdade)
+// Projeto: Recife: Museu a Céu Aberto (MCA)
 
 class AppStore {
     constructor() {
         this.listeners = new Map();
         this.state = {
             pois: [],
+            roteiros: typeof roteiros !== 'undefined' ? roteiros : {},
             openedPoi: null,
             filtros: {
                 busca: '',
@@ -23,7 +25,8 @@ class AppStore {
     carregarVisitadosIniciais() {
         try {
             const salvo = localStorage.getItem('recife_mca_passaporte');
-            return salvo ? JSON.parse(salvo) : [];
+            const parsed = salvo ? JSON.parse(salvo) : [];
+            return Array.isArray(parsed) ? parsed.map(n => parseInt(n, 10)).filter(n => !isNaN(n)) : [];
         } catch (e) {
             console.warn('Erro ao carregar passaporte inicial:', e);
             return [];
@@ -34,14 +37,12 @@ class AppStore {
         return this.state;
     }
 
-    // Sistema de Inscrição e Emissão de Eventos (EventBus / Observer)
     subscribe(event, callback) {
         if (!this.listeners.has(event)) {
             this.listeners.set(event, new Set());
         }
         this.listeners.get(event).add(callback);
 
-        // Retorna função para cancelar inscrição (clean-up)
         return () => {
             const cbs = this.listeners.get(event);
             if (cbs) cbs.delete(callback);
@@ -60,9 +61,7 @@ class AppStore {
         }
     }
 
-    // Ações de Estado
     setPois(novosPois) {
-        // Valida e sanitiza cada POI via Schema Validator se disponível
         if (typeof validarESanitizarPoi === 'function') {
             this.state.pois = novosPois
                 .map((p, idx) => {
@@ -74,14 +73,20 @@ class AppStore {
             this.state.pois = novosPois;
         }
 
-        // Mantém compatibilidade com window.pois
-        window.pois = this.state.pois;
+        if (typeof window !== 'undefined') window.pois = this.state.pois;
         this.emit('pois:updated', this.state.pois);
+    }
+
+    setRoteiros(novosRoteiros) {
+        if (!novosRoteiros || typeof novosRoteiros !== 'object') return;
+        this.state.roteiros = novosRoteiros;
+        if (typeof window !== 'undefined') window.roteiros = novosRoteiros;
+        this.emit('routes:updated', novosRoteiros);
     }
 
     setOpenedPoi(poi) {
         this.state.openedPoi = poi;
-        window.openedPoi = poi;
+        if (typeof window !== 'undefined') window.openedPoi = poi;
         this.emit('poi:selected', poi);
     }
 
@@ -90,20 +95,19 @@ class AppStore {
         if (tipo === 'categoria') this.state.filtros.categoria = valor;
         if (tipo === 'tag') this.state.filtros.tag = valor;
         if (tipo === 'epoca') this.state.filtros.epoca = valor;
-
         this.emit('filters:changed', this.state.filtros);
     }
 
     setUserLocation(latLng) {
         this.state.userLocation = latLng;
-        window.userLatLng = latLng;
+        if (typeof window !== 'undefined') window.userLatLng = latLng;
         this.emit('location:updated', latLng);
     }
 
     setRouteMode(ativo, routeId = null) {
         this.state.isRouteMode = ativo;
         this.state.activeRouteId = routeId;
-        window.isRouteMode = ativo;
+        if (typeof window !== 'undefined') window.isRouteMode = ativo;
         this.emit('route:changed', { ativo, routeId });
     }
 
@@ -119,6 +123,7 @@ class AppStore {
 
     toggleVisitado(poiId, forcarEstado = null) {
         const idNum = parseInt(poiId, 10);
+        if (isNaN(idNum)) return false;
         const idx = this.state.visitados.indexOf(idNum);
 
         if (forcarEstado === true) {
@@ -154,5 +159,4 @@ class AppStore {
     }
 }
 
-// Instância única global (Singleton)
 const store = new AppStore();
