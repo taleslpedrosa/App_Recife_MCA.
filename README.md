@@ -2,7 +2,7 @@
 
 Aplicação web progressiva (PWA) de cartografia histórica do Recife que cataloga 51 pontos de interesse, monumentos e espaços de memória urbana em formato offline-first, com roteiros culturais temáticos, passaporte de visitas, audiodescrição e painel de curadoria.
 
-**Versão de cache PWA atual:** `museu-recife-v19`  
+**Versão de cache PWA atual:** `museu-recife-v20`  
 **Privacidade e proteção de dados (LGPD):** consulte [PRIVACY.md](PRIVACY.md)
 
 ## Funcionalidades principais
@@ -45,7 +45,7 @@ Aplicação web progressiva (PWA) de cartografia histórica do Recife que catalo
    npm run serve
    ```
 
-3. Abra `http://localhost:3000` no navegador.
+3. Abra `http://127.0.0.1:4173` (ou `http://localhost:4173`) no navegador.
 
 ## Sincronização do catálogo e banco de dados (Supabase)
 

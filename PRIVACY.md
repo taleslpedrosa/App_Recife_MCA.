@@ -3,7 +3,7 @@
 **Projeto:** Recife: Museu a Céu Aberto (MCA)  
 **Curadoria e Encarregado pelo Tratamento de Dados (DPO):** Tales Pedrosa  
 **Contato:** tales.pedrosa@gmail.com  
-**Versão da aplicação documentada:** `museu-recife-v19`  
+**Versão da aplicação documentada:** `museu-recife-v20`  
 **Última atualização:** 27 de novembro de 2026
 
 Este documento descreve, em conformidade com a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e princípios de minimização de dados, quais informações são tratadas ao usar o aplicativo, com qual finalidade e como você pode controlá-las.
@@ -40,7 +40,7 @@ Para orientar a gestão pública cultural sobre o perfil de visitação sem exib
 
 Quando você preenche o formulário "Colaborar" para sugerir correções históricas, memórias orais ou imagens:
 
-- Os dados informados (nome ou apelido, e-mail opcional de retorno, categoria do relato, texto e ponto relacionado) são enviados por requisição direta para a tabela `colaboracoes_cidada` no Supabase.
+- Os dados informados (nome ou apelido, e-mail opcional de retorno, categoria do relato, texto, URL opcional de anexo e ponto relacionado) são enviados por requisição direta para a tabela `colaboracoes_cidada` no Supabase.
 - Apenas curadores autenticados têm acesso de leitura e moderação às colaborações enviadas.
 
 ## 5. Acesso ao painel de métricas e controle de permissões

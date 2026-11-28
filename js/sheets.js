@@ -4,31 +4,12 @@
 const GOOGLE_SHEET_ID = '1Enf-dtzc1EF_B0BrCuiPlK2UyBGz4U7DR853O6p0qN0';
 const GOOGLE_SHEET_GID = '0';
 
-// Reutiliza os utilitários centralizados de js/schema.js mantendo aliases compatíveis
-function sanitizarTexto(txt) {
-    if (typeof sanitizarString === 'function') {
-        return sanitizarString(txt);
-    }
-    if (!txt || typeof txt !== 'string') return '';
-    return txt.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
-}
-
 function processarImagensPoi(campoImagem) {
     if (!campoImagem) return [];
-    let lista = [];
-    if (Array.isArray(campoImagem)) {
-        lista = campoImagem;
-    } else if (typeof campoImagem === 'string') {
-        lista = campoImagem.split(',').map(s => s.trim()).filter(Boolean);
-    }
-    return lista.map(url => (typeof converterUrlGoogleDrive === 'function' ? converterUrlGoogleDrive(url) : url));
-}
-
-function decodificarTextoPlanilha(txt) {
-    if (typeof decodificarMojibake === 'function') {
-        return decodificarMojibake(txt);
-    }
-    return sanitizarTexto(txt);
+    const lista = Array.isArray(campoImagem)
+        ? campoImagem
+        : (typeof campoImagem === 'string' ? campoImagem.split(',').map(s => s.trim()).filter(Boolean) : []);
+    return lista.map(url => converterUrlGoogleDrive(url));
 }
 
 function parseGVizParaPois(textoGViz) {
@@ -58,22 +39,22 @@ function parseGVizParaPois(textoGViz) {
         const tituloBruto = getVal(1);
         if (!tituloBruto) return;
 
-        const titulo = decodificarTextoPlanilha(tituloBruto);
-        const tipo = decodificarTextoPlanilha(getVal(2));
-        const categoria = decodificarTextoPlanilha(getVal(3));
+        const titulo = decodificarMojibake(tituloBruto);
+        const tipo = decodificarMojibake(getVal(2));
+        const categoria = decodificarMojibake(getVal(3));
 
         const rawLat = parseFloat(getVal(4).replace(',', '.'));
         const rawLng = parseFloat(getVal(5).replace(',', '.'));
-        const lat = typeof normalizarCoordenada === 'function' ? normalizarCoordenada(rawLat, true) : rawLat;
-        const lng = typeof normalizarCoordenada === 'function' ? normalizarCoordenada(rawLng, false) : rawLng;
+        const lat = normalizarCoordenada(rawLat, true);
+        const lng = normalizarCoordenada(rawLng, false);
 
-        const descricao = decodificarTextoPlanilha(getVal(6));
+        const descricao = decodificarMojibake(getVal(6));
         const rawTags = getVal(7);
         const rawImagem = getVal(8);
-        const observacao = decodificarTextoPlanilha(getVal(9));
+        const observacao = decodificarMojibake(getVal(9));
 
         const tags = rawTags
-            ? rawTags.split(',').map(t => decodificarTextoPlanilha(t.trim())).filter(Boolean)
+            ? rawTags.split(',').map(t => decodificarMojibake(t.trim())).filter(Boolean)
             : [];
 
         const imagem = processarImagensPoi(rawImagem);

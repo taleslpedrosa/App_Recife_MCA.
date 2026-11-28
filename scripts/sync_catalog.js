@@ -8,6 +8,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const {
+    sanitizarString,
+    decodificarMojibake,
+    normalizarCoordenada,
+    converterUrlGoogleDrive
+} = require('../js/schema');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const CSV_PATH = path.join(ROOT_DIR, 'dados_recife_google_sheets.csv');
@@ -38,47 +44,6 @@ const ROTEIROS_OFICIAIS = {
     }
 };
 
-function sanitizarTexto(txt) {
-    if (!txt || typeof txt !== 'string') return '';
-    return txt
-        .replace(/<[^>]*>/g, '')
-        .replace(/[\u0000-\u001F\u007F-\u009F]/g, '')
-        .trim();
-}
-
-function decodificarMojibake(txt) {
-    if (!txt || typeof txt !== 'string') return '';
-    const corrigido = txt
-        .replace(/├º/g, 'ç')
-        .replace(/├®/g, 'é')
-        .replace(/├ú/g, 'ã')
-        .replace(/├┤/g, 'ô')
-        .replace(/├¡/g, 'í')
-        .replace(/├ó/g, 'â')
-        .replace(/├¬/g, 'ê')
-        .replace(/├ás/g, 'às')
-        .replace(/├á/g, 'à')
-        .replace(/├║/g, 'ú')
-        .replace(/├ë/g, 'É')
-        .replace(/├ì/g, 'Í')
-        .replace(/├│/g, 'ó')
-        .replace(/├Á/g, 'õ')
-        .replace(/├½/g, 'ë')
-        .replace(/┬▓/g, '²')
-        .replace(/┬║/g, 'º');
-    return sanitizarTexto(corrigido);
-}
-
-function normalizarCoordenada(val, isLat = true) {
-    if (val === null || val === undefined || isNaN(val)) return 0;
-    let v = Number(val);
-    const limite = isLat ? 35 : 180;
-    while (Math.abs(v) > limite) {
-        v /= 10;
-    }
-    return Number(v.toFixed(6));
-}
-
 function gerarSlug(txt, id) {
     if (!txt) return `poi-${id}`;
     const slug = txt
@@ -89,20 +54,6 @@ function gerarSlug(txt, id) {
         .replace(/^-+|-+$/g, '')
         .slice(0, 100);
     return slug || `poi-${id}`;
-}
-
-function converterUrlDrive(url) {
-    if (!url || typeof url !== 'string') return url;
-    const urlLimpa = url.trim();
-    if (urlLimpa.includes('drive.google.com')) {
-        const matchFileD = urlLimpa.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-        const matchId = urlLimpa.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        const fileId = matchFileD ? matchFileD[1] : (matchId ? matchId[1] : null);
-        if (fileId) {
-            return `https://lh3.googleusercontent.com/d/${fileId}`;
-        }
-    }
-    return urlLimpa;
 }
 
 function parseCsv(conteudoCsv) {
@@ -191,7 +142,7 @@ function carregarPoisDoCsv() {
             : [];
 
         const imagens = row.imagem
-            ? row.imagem.split(',').map(img => converterUrlDrive(img.trim())).filter(Boolean)
+            ? row.imagem.split(',').map(img => converterUrlGoogleDrive(img.trim())).filter(Boolean)
             : [];
 
         poisProcessados.push({

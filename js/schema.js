@@ -206,3 +206,16 @@ function validarESanitizarPoi(raw, fallbackIndex = 1) {
         erros
     };
 }
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        BoundingBoxRecife,
+        sanitizarString,
+        normalizarCoordenada,
+        decodificarMojibake,
+        converterUrlGoogleDrive,
+        sanitizarUrlImagem,
+        validarCoordenadasRecife,
+        validarESanitizarPoi
+    };
+}

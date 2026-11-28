@@ -42,10 +42,14 @@ const DashboardModule = {
             }
         }
 
-        const modal = document.getElementById('modal-dashboard-curadoria');
-        if (!modal) return;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.abrirModalPorId === 'function') {
+            ModalsModule.abrirModalPorId('modal-dashboard-curadoria');
+        } else {
+            const modal = document.getElementById('modal-dashboard-curadoria');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
         this.alternarAbaCuradoria('metricas');
         await this.carregarMetricasReais();
@@ -53,10 +57,14 @@ const DashboardModule = {
     },
 
     fecharDashboardCuradoria() {
-        const modal = document.getElementById('modal-dashboard-curadoria');
-        if (!modal) return;
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.fecharModalPorId === 'function') {
+            ModalsModule.fecharModalPorId('modal-dashboard-curadoria');
+        } else {
+            const modal = document.getElementById('modal-dashboard-curadoria');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
     },
 
     alternarAbaCuradoria(aba) {

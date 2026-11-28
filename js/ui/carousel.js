@@ -8,25 +8,6 @@ const CarouselModule = {
     indiceAtual: 0,
     touchStartX: null,
 
-    converterUrl(url) {
-        if (typeof converterUrlGoogleDrive === 'function') {
-            return converterUrlGoogleDrive(url);
-        }
-        return url;
-    },
-
-    sanitizarUrl(url) {
-        if (typeof sanitizarUrlImagem === 'function') {
-            return sanitizarUrlImagem(url);
-        }
-        if (typeof url !== 'string') return null;
-        const limpa = url.trim();
-        if (/^https?:\/\//i.test(limpa) || /^(\.?\/|img\/|vendor\/)/i.test(limpa)) {
-            return limpa;
-        }
-        return null;
-    },
-
     extrairFotosEMetas(poiOuLista) {
         if (!poiOuLista) {
             return { titulo: 'Ponto histórico', fotos: [], metas: [] };
@@ -34,7 +15,7 @@ const CarouselModule = {
 
         if (Array.isArray(poiOuLista)) {
             const lista = poiOuLista
-                .map(u => this.sanitizarUrl(this.converterUrl(u)))
+                .map(u => sanitizarUrlImagem(converterUrlGoogleDrive(u)))
                 .filter(Boolean);
             return {
                 titulo: 'Ponto histórico',
@@ -53,7 +34,7 @@ const CarouselModule = {
         const metas = [];
 
         rawImagens.forEach((rawUrl, idx) => {
-            const urlFinal = this.sanitizarUrl(this.converterUrl(rawUrl));
+            const urlFinal = sanitizarUrlImagem(converterUrlGoogleDrive(rawUrl));
             if (urlFinal && !fotos.includes(urlFinal)) {
                 fotos.push(urlFinal);
                 const meta = metasOriginais[idx] || {};

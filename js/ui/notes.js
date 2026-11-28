@@ -19,10 +19,12 @@ const NotesModule = {
         let texto = '';
         try {
             texto = localStorage.getItem(`${this.notaPrefix}${poiId}`) || '';
-        } catch (e) {}
+        } catch (e) {
+            console.warn('[MCA Notes] Erro ao ler nota local:', e);
+        }
 
-        const campoNota = document.getElementById('poi-comentario-input') || document.getElementById('poi-nota-pessoal');
-        const badgeSalvo = document.getElementById('poi-nota-status') || document.getElementById('badge-nota-salva');
+        const campoNota = document.getElementById('poi-comentario-input');
+        const badgeSalvo = document.getElementById('poi-nota-status');
 
         if (campoNota) campoNota.value = texto;
         if (badgeSalvo) badgeSalvo.classList.toggle('hidden', !texto.trim());
@@ -31,8 +33,8 @@ const NotesModule = {
     salvarNotaPoi(textoOpcional) {
         if (typeof openedPoi === 'undefined' || !openedPoi) return;
         const poiId = openedPoi.id;
-        const campoNota = document.getElementById('poi-comentario-input') || document.getElementById('poi-nota-pessoal');
-        const badgeSalvo = document.getElementById('poi-nota-status') || document.getElementById('badge-nota-salva');
+        const campoNota = document.getElementById('poi-comentario-input');
+        const badgeSalvo = document.getElementById('poi-nota-status');
 
         const valorBruto = typeof textoOpcional === 'string' ? textoOpcional : (campoNota ? campoNota.value : '');
         const valorLimpo = typeof valorBruto === 'string' ? valorBruto : '';
@@ -60,7 +62,7 @@ const NotesModule = {
 
     limparNotaPoi() {
         if (typeof openedPoi === 'undefined' || !openedPoi) return;
-        const campo = document.getElementById('poi-comentario-input') || document.getElementById('poi-nota-pessoal');
+        const campo = document.getElementById('poi-comentario-input');
         if (campo) campo.value = '';
         this.salvarNotaPoi('');
     },
@@ -82,19 +84,24 @@ const NotesModule = {
             feedback.className = 'hidden text-xs px-3 py-2 rounded-lg border';
         }
 
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-    },
-
-    enviarContribuicaoCuradoria() {
-        this.abrirModalColaborar();
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.abrirModalPorId === 'function') {
+            ModalsModule.abrirModalPorId('modal-colaborar');
+        } else {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
     },
 
     fecharModalColaborar() {
-        const modal = document.getElementById('modal-colaborar');
-        if (!modal) return;
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.fecharModalPorId === 'function') {
+            ModalsModule.fecharModalPorId('modal-colaborar');
+        } else {
+            const modal = document.getElementById('modal-colaborar');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
     },
 
     exibirFeedbackColaboracao(mensagem, tipo = 'sucesso') {
@@ -241,7 +248,6 @@ window.salvarNotaPoi = (texto) => NotesModule.salvarNotaPoi(texto);
 window.limparNotaPoi = () => NotesModule.limparNotaPoi();
 window.abrirModalColaborar = () => NotesModule.abrirModalColaborar();
 window.fecharModalColaborar = () => NotesModule.fecharModalColaborar();
-window.enviarContribuicaoCuradoria = () => NotesModule.enviarContribuicaoCuradoria();
 window.confirmarEnvioColaboracao = () => NotesModule.confirmarEnvioColaboracao();
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -44,13 +44,14 @@ const PassportModule = (() => {
             }
             try {
                 localStorage.setItem('recife_mca_passaporte', JSON.stringify(visitados));
-            } catch (e) {}
+            } catch (e) {
+                console.warn('[MCA Passport] Erro ao salvar passaporte localmente:', e);
+            }
         }
 
         atualizarEstadoBotaoCarimbo();
         atualizarInterfacePassaporte();
 
-        // Re-renderiza marcadores para atualizar diferenciação visual dos pinos carimbados
         if (typeof filtrarGeral === 'function' && (typeof isRouteMode === 'undefined' || !isRouteMode)) {
             filtrarGeral(true);
         }
@@ -184,10 +185,14 @@ const PassportModule = (() => {
 
     function abrirModalPassaporte() {
         atualizarInterfacePassaporte();
-        const modal = document.getElementById('modal-passaporte');
-        if (modal) {
-            modal.classList.remove('hidden');
-            modal.setAttribute('aria-hidden', 'false');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.abrirModalPorId === 'function') {
+            ModalsModule.abrirModalPorId('modal-passaporte');
+        } else {
+            const modal = document.getElementById('modal-passaporte');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.setAttribute('aria-hidden', 'false');
+            }
         }
         if (typeof toggleMenu === 'function' && document.getElementById('side-menu')?.classList.contains('is-open')) {
             toggleMenu();
@@ -195,10 +200,14 @@ const PassportModule = (() => {
     }
 
     function fecharModalPassaporte() {
-        const modal = document.getElementById('modal-passaporte');
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.setAttribute('aria-hidden', 'true');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.fecharModalPorId === 'function') {
+            ModalsModule.fecharModalPorId('modal-passaporte');
+        } else {
+            const modal = document.getElementById('modal-passaporte');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.setAttribute('aria-hidden', 'true');
+            }
         }
     }
 
@@ -216,12 +225,20 @@ const PassportModule = (() => {
             dataEl.innerText = hoje.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
         }
 
-        modal.classList.remove('hidden');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.abrirModalPorId === 'function') {
+            ModalsModule.abrirModalPorId('modal-certificado');
+        } else {
+            modal.classList.remove('hidden');
+        }
     }
 
     function fecharCertificado() {
-        const modal = document.getElementById('modal-certificado');
-        if (modal) modal.classList.add('hidden');
+        if (typeof ModalsModule !== 'undefined' && typeof ModalsModule.fecharModalPorId === 'function') {
+            ModalsModule.fecharModalPorId('modal-certificado');
+        } else {
+            const modal = document.getElementById('modal-certificado');
+            if (modal) modal.classList.add('hidden');
+        }
         roteiroCertificadoAtivo = null;
     }
 

@@ -49,7 +49,7 @@ function vincularEventosInterface() {
         baixarImagemCertificado: () => typeof baixarImagemCertificado === 'function' && baixarImagemCertificado(),
         fecharModalColaborar: () => typeof fecharModalColaborar === 'function' && fecharModalColaborar(),
         confirmarEnvioColaboracao: () => typeof confirmarEnvioColaboracao === 'function' && confirmarEnvioColaboracao(),
-        enviarContribuicaoCuradoria: () => typeof enviarContribuicaoCuradoria === 'function' && enviarContribuicaoCuradoria(),
+        abrirModalColaborar: () => typeof abrirModalColaborar === 'function' && abrirModalColaborar(),
         iniciarLoginGoogle: () => typeof syncManager !== 'undefined' && syncManager.iniciarLoginGoogle(),
         enviarMagicLinkPwa: () => typeof enviarMagicLinkPwa === 'function' && enviarMagicLinkPwa(),
         validarCodigoOtpPwa: () => typeof validarCodigoOtpPwa === 'function' && validarCodigoOtpPwa(),
@@ -113,12 +113,11 @@ document.addEventListener('DOMContentLoaded', () => {
     vincularEventosInterface();
     const menu = document.getElementById('side-menu');
     if (menu) menu.inert = !menu.classList.contains('is-open');
-    // 1. Inicializa o Mapa Leaflet
     if (typeof initMap === 'function') {
         initMap();
     }
 
-    // 2. Renderiza imediatamente os POIs locais (Zero Breakage Offline-First)
+    // Garante carga imediata offline-first antes de consultar o backend remoto
     if (typeof store !== 'undefined' && typeof pois !== 'undefined' && store.setPois) {
         store.setPois(pois);
         if (typeof renderMarkers === 'function') {
@@ -126,7 +125,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 3. Inicializa filtros, idioma e passaporte
     if (typeof inicializarFiltros === 'function') {
         inicializarFiltros();
     }
@@ -137,20 +135,18 @@ document.addEventListener('DOMContentLoaded', () => {
         mudarIdioma(idiomaAtual);
     }
 
-    // Ouvinte reativo para atualizações remotas
     document.addEventListener('mca:dados-atualizados', () => {
         if (typeof atualizarInterfacePassaporte === 'function') {
             atualizarInterfacePassaporte();
         }
     });
 
-    // 4. Gestos touch do bottom sheet e Deep Link
     if (typeof inicializarGestosBottomSheet === 'function') {
         inicializarGestosBottomSheet();
     }
     verificarDeepLink();
 
-    // 5. Processa sessão OAuth/Magic Link após carregamento completo de store e apiClient
+    // Processa retorno OAuth/Magic Link somente após store e apiClient existirem
     if (typeof syncManager !== 'undefined' && typeof syncManager.processarRetornoAuth === 'function') {
         syncManager.processarRetornoAuth();
     }

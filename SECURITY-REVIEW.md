@@ -1,45 +1,29 @@
 # Revisao de Seguranca
 
-Data: 2026-11-04
+Data da atualizacao: 2026-11-27
+Versao documentada: `museu-recife-v20`
 
 ## Resumo executivo
 
-A aplicacao possui uma protecao nominal da area de curadoria, mas o controle de acesso atual nao e seguro. A interface apresenta autenticacao Google e Magic Link, embora esses fluxos estejam simulados localmente. Nao foram identificadas vulnerabilidades criticas ou altas no escopo revisado; existem dois riscos medios que exigem correcao antes da publicacao.
+A aplicacao opera como PWA estatico publicado em HTTPS no GitHub Pages (`https://taleslpedrosa.github.io/App_Recife_MCA./`), integrado ao backend Supabase (`sa-east-1`) com controle de acesso em nivel de linha (RLS), Politica de Seguranca de Conteudo (CSP) estrita sem `'unsafe-inline'` em `script-src` e bloqueio de escalacao de privilegios no banco.
 
-## Achados
+## Controles ativos
 
-| # | Severidade | Arquivo | Linhas | Vulnerabilidade | Confianca |
-|---|------------|---------|--------|-----------------|-----------|
-| 1 | MEDIUM | server.js | 20-47 | Controle de acesso quebrado: qualquer cliente pode definir ou inventar o cookie mca_developer_session=1; a sessao nao e assinada nem persistida. | 10/10 |
-| 2 | MEDIUM | js/sync.js, js/ui.js | sync.js:14-15, 52-87; ui.js:1044-1069 | Autenticacao simulada: identidade Google/Magic Link pode ser criada e alterada integralmente pelo navegador sem prova de posse. | 9/10 |
+- **Autorizacao curatorial e RLS (`schema.sql`, `scripts/migration_v2_security_storage_cms.sql`, `js/sync.js`):**
+  - `SyncManager.isCurador()` verifica apenas `app_metadata.role === 'curador'` ou `roleVerificadoServidor === 'curador'`, sem confiar em `user_metadata` ou valores editaveis em `localStorage`.
+  - A trigger `trg_proteger_role_perfil` impede autopromocao para `'curador'` por `INSERT` ou `UPDATE` direto em `public.perfis`.
+  - Leitura de `telemetria_eventos`, moderacao de `colaboracoes_cidada` e views analiticas (`WITH (security_invoker = true)`) sao bloqueadas para a role `anon` (`REVOKE ALL`) e restritas a `public.auth_is_curador()`.
+- **CSP e sanitizacao (`index.html`, `js/schema.js`, `js/ui/passport.js`):**
+  - CSP em `<meta http-equiv="Content-Security-Policy">` restringe `script-src 'self';` sem manipuladores inline em `index.html`.
+  - Coordenadas, textos HTML, URLs de imagens e buscas sem resultado passam por validacao/sanitizacao em runtime; seletores dinamicos de roteiro usam criacao segura de nos DOM (`textContent`).
+- **Higiene de segredos e privacidade (`.gitignore`, `js/telemetry.js`, `PRIVACY.md`):**
+  - `.gitignore` bloqueia `.env`, `.env.local` e `.env.*.local`, protegendo `SUPABASE_SERVICE_ROLE_KEY` e `DEVELOPER_ACCESS_TOKEN`.
+  - `TelemetryEngine` oferece chave de recusa (`opt-out`), filtra possiveis e-mails ou sequencias numericas nas buscas e permite limpeza de registros locais.
+- **Dependencias:** `npm audit --omit=dev` reporta zero vulnerabilidades em dependencias de producao.
 
-## Evidencias
+## Riscos residuais e operacionais aceitos no contexto atual
 
-### 1. Controle de acesso da curadoria
-
-- isDeveloperRequest() considera mca_developer_session=1 valido sem sessao server-side, assinatura ou nonce.
-- O cookie emitido nao possui Secure, Max-Age ou Expires.
-- A cookie HttpOnly protege contra leitura por scripts, mas nao impede que um navegador envie deliberadamente um cookie definido manualmente.
-- A funcao de login da curadoria aceita apenas um token compartilhado via Authorization ou cria o cookie nao autenticado.
-
-### 2. Autenticacao Google/Magic Link simulada
-
-- Supabase URL e chave anonima nao estao configurados.
-- Google OAuth real nao ocorre no fluxo standalone; o sistema cria um usuario ficticio em localStorage.
-- Magic Link confirma apenas o email informado e ativa uma identidade local.
-- E-mail, nome, avatar, perfil e estado de login podem ser modificados pelo usuario.
-
-## Riscos adicionais
-
-- Servidor HTTP local sem TLS por padrao; publicar diretamente sem HTTPS exponeria credenciais e cookies.
-- CSP principal depende de meta tag, sem CSP, HSTS ou outros headers reforcados no servidor.
-- Google Sheets e URLs do Google Drive sao entradas externas remotas, apesar de validacao e sanitizacao em runtime.
-- Telemetria, passaporte, notas, perfil e buscas sao armazenados localmente sem politica de retencao ou limpeza.
-- Dashboard usa dados simulados misturados com metricas reais, podendo induzir a curadoria a interpretar numeros demonstrativos como estatisticas reais.
-- Ausencia de README, .env.example, CI/CD, secret scanning e gates SAST/dependencias.
-
-## Vulnerabilidades nao confirmadas
-
-- npm audit --omit=dev reportou zero vulnerabilidades de producao na data da revisao.
-- Nao foram encontrados TODOs vazios em codigo da aplicacao, memoria nao gerenciada ou concorrencia multi-thread insegura.
-- watchPosition nao possui armazenamento de ID ou cancelamento no ciclo de vida da pagina. O impacto e baixo para navegacao comum, mas deve haver cleanup se a aplicacao virar SPA.
+- **Cabecalhos HTTP no GitHub Pages:** o GitHub Pages nao permite enviar `X-Frame-Options`, `Referrer-Policy` ou `Strict-Transport-Security` customizados, e `frame-ancestors` via tag `<meta>` e ignorado pelos navegadores. Caso exija endurecimento adicional de headers HTTP, migrar ou espelhar em provedor estatico com suporte a headers (Vercel, Netlify ou Cloudflare Pages).
+- **Sessao JWT em `localStorage`:** a mitigacao contra exfiltracao de token depende da manutencao da CSP estrita (`script-src 'self'`) e da revisao de todas as renderizacoes em DOM.
+- **Autenticacao em ambiente de desenvolvimento (`server.js`):** o endpoint `/api/curadoria` e o cookie `mca_developer_session=1` sao restritos a `localhost`/`127.0.0.1`, nao possuem escopo em producao e servem apenas para inspecao visual do modal com `DEVELOPER_ACCESS_TOKEN`.
+- **Servicos externos de mapa e rotas:** requisicoes ao `router.project-osrm.org` (com coordenadas arredondadas para 4 casas decimais) e tiles Esri/OpenStreetMap dependem da disponibilidade e politica de logs dos provedores terceiros.

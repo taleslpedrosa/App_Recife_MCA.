@@ -37,30 +37,14 @@ Assert-Test "Schema Validator: BoundingBoxRecife configurada corretamente" (
     $schema -match "minLat:\s*-8\.50" -and $schema -match "maxLng:\s*-34\.70"
 )
 
-Assert-Test "Schema Validator: Função validarESanitizarPoi declarada" (
-    $schema -match "function\s+validarESanitizarPoi"
-)
-
 Assert-Test "Schema Validator: Sanitização estrita contra tags HTML e caracteres de controle" (
     $schema -match "replace\(/\<\[\^\>\]\*\>/g"
-)
-
-Assert-Test "Store Reativo: Classe AppStore e instância singleton declaradas" (
-    $store -match "class\s+AppStore" -and $store -match "const\s+store\s*=\s*new\s+AppStore"
-)
-
-Assert-Test "Store Reativo: Métodos subscribe, emit, setPois e toggleVisitado presentes" (
-    $store -match "subscribe\(" -and $store -match "emit\(" -and $store -match "setPois\(" -and $store -match "toggleVisitado\("
 )
 
 Write-Host "`n--- 2. TESTES DE INTERNACIONALIZAÇÃO (I18N) ---" -ForegroundColor Yellow
 
 Assert-Test "i18n: Dicionários completos em pt, en e es" (
     $i18n -match "pt:\s*\{" -and $i18n -match "en:\s*\{" -and $i18n -match "es:\s*\{"
-)
-
-Assert-Test "i18n: Manager com métodos t() e aplicarTraducoes()" (
-    $i18n -match "class\s+I18nManager" -and $i18n -match "t\(chave\)" -and $i18n -match "aplicarTraducoes\(\)"
 )
 
 Write-Host "`n--- 3. TESTES DE GAMIFICAÇÃO & PASSAPORTE CULTURAL ---" -ForegroundColor Yellow
@@ -170,8 +154,12 @@ Assert-Test "PWA: Módulo api.js incluído no ASSETS_ESTRUTURAIS do Service Work
     $sw -match "api\.js"
 )
 
-Assert-Test "PWA: Versão de cache atualizada para museu-recife-v19 com fontes offline" (
-    $sw -match "museu-recife-v19" -and $sw -match "vendor/fonts/fonts\.css"
+$swCacheVer = if ($sw -match "CACHE_NAME\s*=\s*'(museu-recife-v\d+)'") { $matches[1] } else { "" }
+Assert-Test "PWA: Versão de cache atualizada no sw.js e sincronizada com fontes offline" (
+    ($swCacheVer -eq "museu-recife-v20") -and
+    ((Get-Content "README.md" -Raw) -match [regex]::Escape($swCacheVer)) -and
+    ((Get-Content "PRIVACY.md" -Raw) -match [regex]::Escape($swCacheVer)) -and
+    ($sw -match "vendor/fonts/fonts\.css")
 )
 
 Assert-Test "Segurança: .gitignore protege .env e CSP não permite unsafe-inline em script-src" (

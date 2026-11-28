@@ -54,11 +54,10 @@ function executarTestesUnitarios(assert) {
         assert.isEqual(sanitizarUrlImagem("https://site.com/foto.jpg'); background: red;"), "", 'Injeção de quebra de CSS url(...) deve ser bloqueada');
     });
 
-    // 5. Testes de Decodificação de Mojibake
     assert.suite('Decodificação de Mojibake (Caracteres Corrompidos)', () => {
-        assert.isEqual(decodificarTextoPlanilha('Pra├ºa'), 'Praça', '├º deve ser convertido para ç');
-        assert.isEqual(decodificarTextoPlanilha('Edifica├º├úo'), 'Edificação', '├º e ├ú devem ser convertidos para ç e ã');
-        assert.isEqual(decodificarTextoPlanilha('S├®culo XIX'), 'Século XIX', '├® deve ser convertido para é');
+        assert.isEqual(decodificarMojibake('Pra├ºa'), 'Praça', '├º deve ser convertido para ç');
+        assert.isEqual(decodificarMojibake('Edifica├º├úo'), 'Edificação', '├º e ├ú devem ser convertidos para ç e ã');
+        assert.isEqual(decodificarMojibake('S├®culo XIX'), 'Século XIX', '├® deve ser convertido para é');
     });
 
     // 6. Testes do Validador de Schema em Runtime
