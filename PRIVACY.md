@@ -3,8 +3,8 @@
 **Projeto:** Recife: Museu a Céu Aberto (MCA)  
 **Curadoria e Encarregado pelo Tratamento de Dados (DPO):** Tales Pedrosa  
 **Contato:** tales.pedrosa@gmail.com  
-**Versão da aplicação documentada:** `museu-recife-v20`  
-**Última atualização:** 27 de novembro de 2026
+**Versão da aplicação documentada:** `museu-recife-v21`  
+**Última atualização:** 2 de dezembro de 2026
 
 Este documento descreve, em conformidade com a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018) e princípios de minimização de dados, quais informações são tratadas ao usar o aplicativo, com qual finalidade e como você pode controlá-las.
 

@@ -657,6 +657,256 @@ async function runSuite() {
             assert.ok(typeof obterSimboloVm(context, 'baixarImagemCertificado') === 'function', 'Exportação PNG do certificado deve estar exposta');
         });
 
+        await check('Security Advisor SQL: schema.sql e migration_v3 sem WITH CHECK (true), sem listagem pública e funções endurecidas', () => {
+            const schemaSql = fs.readFileSync(path.join(ROOT, 'schema.sql'), 'utf8');
+            const migV3Sql = fs.readFileSync(path.join(ROOT, 'scripts/migration_v3_security_advisor_fixes.sql'), 'utf8');
+            const migPostgisSql = fs.readFileSync(path.join(ROOT, 'scripts/migration_v3_postgis_extensions_schema.sql'), 'utf8');
+            const seedSql = fs.readFileSync(path.join(ROOT, 'scripts/seed_data.sql'), 'utf8');
+
+            const removerComentariosSql = (sql) => sql
+                .replace(/\/\*[\s\S]*?\*\//g, '')
+                .replace(/--[^\r\n]*/g, '');
+
+            const extrairFuncaoSql = (sqlLimpo, nomeFuncao) => {
+                const escaped = nomeFuncao.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(
+                    `CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+${escaped}\\s*\\([^)]*\\)[\\s\\S]*?\\$\\$[\\s\\S]*?\\$\\$\\s+LANGUAGE\\s+[a-z_]+[^;]*;`,
+                    'i'
+                );
+                const m = sqlLimpo.match(re);
+                return m ? m[0] : '';
+            };
+
+            const extrairPolicySql = (sqlLimpo, nomePolicy, tabela) => {
+                const pEsc = nomePolicy.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const tEsc = tabela.replace(/^public\./i, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp(`CREATE\\s+POLICY\\s+"${pEsc}"\\s+ON\\s+(?:public\\.)?${tEsc}\\b[^;]*;`, 'i');
+                const m = sqlLimpo.match(re);
+                return m ? m[0] : '';
+            };
+
+            const schemaSqlLimpo = removerComentariosSql(schemaSql);
+            const migV3SqlLimpo = removerComentariosSql(migV3Sql);
+            const migPostgisSqlLimpo = removerComentariosSql(migPostgisSql);
+            const seedSqlLimpo = removerComentariosSql(seedSql);
+
+            // 1. Zero WITH CHECK (true) em schema.sql e migration_v3 (após remoção de comentários SQL)
+            assert.ok(!/WITH\s+CHECK\s*\(\s*true\s*\)/i.test(schemaSqlLimpo), 'schema.sql não pode conter WITH CHECK (true)');
+            assert.ok(!/WITH\s+CHECK\s*\(\s*true\s*\)/i.test(migV3SqlLimpo), 'migration_v3_security_advisor_fixes.sql não pode conter WITH CHECK (true)');
+
+            // 2. Política pública de listagem do bucket acervo-mca removida
+            assert.ok(!/CREATE\s+POLICY\s+"Leitura pública acervo-mca"/i.test(schemaSqlLimpo), 'schema.sql não pode recriar policy de listagem acervo-mca');
+            assert.ok(!/CREATE\s+POLICY\s+"Leitura pública acervo-mca"/i.test(migV3SqlLimpo), 'migration_v3 não pode recriar policy de listagem acervo-mca');
+            assert.ok(/DROP\s+POLICY\s+IF\s+EXISTS\s+"Leitura pública acervo-mca"\s+ON\s+storage\.objects/i.test(migV3SqlLimpo), 'migration_v3 deve remover policy de listagem acervo-mca');
+
+            // 3. Extensões no schema extensions em schema.sql e script opt-in de relocação PostGIS
+            assert.ok(/CREATE\s+SCHEMA\s+IF\s+NOT\s+EXISTS\s+extensions/i.test(schemaSqlLimpo), 'schema.sql deve criar schema extensions');
+            assert.ok(/CREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+postgis\s+WITH\s+SCHEMA\s+extensions/i.test(schemaSqlLimpo), 'schema.sql deve instalar postgis em extensions');
+            assert.ok(/CREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+"uuid-ossp"\s+WITH\s+SCHEMA\s+extensions/i.test(schemaSqlLimpo), 'schema.sql deve instalar uuid-ossp em extensions');
+            assert.ok(/DROP\s+EXTENSION\s+postgis\s+CASCADE/i.test(migPostgisSqlLimpo) && /_backup_pois_coords_v3/i.test(migPostgisSqlLimpo), 'migration_v3_postgis_extensions_schema.sql deve fazer backup antes de relocar PostGIS');
+            assert.ok(/SET\s+LOCAL\s+search_path\s*=\s*public\s*,\s*extensions/i.test(seedSqlLimpo), 'seed_data.sql deve incluir extensions no search_path');
+
+            // 4. Funções endurecidas com SET search_path = '', SECURITY INVOKER em auth_is_curador e REVOKE EXECUTE
+            [schemaSqlLimpo, migV3SqlLimpo].forEach((sqlLimpo, idx) => {
+                const rotulo = idx === 0 ? 'schema.sql' : 'migration_v3';
+
+                const fnAuth = extrairFuncaoSql(sqlLimpo, 'public.auth_is_curador');
+                assert.ok(fnAuth.length > 0, `${rotulo}: bloco de public.auth_is_curador() deve existir`);
+                assert.ok(/SECURITY\s+INVOKER\s+STABLE\s+SET\s+search_path\s*=\s*''/i.test(fnAuth), `${rotulo}: auth_is_curador() deve ser SECURITY INVOKER STABLE SET search_path = ''`);
+                assert.ok(!/SECURITY\s+DEFINER/i.test(fnAuth), `${rotulo}: auth_is_curador() não pode usar SECURITY DEFINER`);
+                assert.ok(/REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.auth_is_curador\(\)\s+FROM\s+PUBLIC\s*,\s*anon/i.test(sqlLimpo), `${rotulo}: auth_is_curador() deve revogar EXECUTE de PUBLIC e anon`);
+                assert.ok(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.auth_is_curador\(\)\s+TO\s+authenticated/i.test(sqlLimpo), `${rotulo}: auth_is_curador() deve conceder EXECUTE a authenticated`);
+
+                const fnProteger = extrairFuncaoSql(sqlLimpo, 'public.proteger_coluna_role_perfil');
+                assert.ok(fnProteger.length > 0, `${rotulo}: bloco de public.proteger_coluna_role_perfil() deve existir`);
+                assert.ok(/SECURITY\s+INVOKER\s+SET\s+search_path\s*=\s*''/i.test(fnProteger), `${rotulo}: proteger_coluna_role_perfil() deve ser SECURITY INVOKER SET search_path = ''`);
+                assert.ok(!/SECURITY\s+DEFINER/i.test(fnProteger), `${rotulo}: proteger_coluna_role_perfil() não pode usar SECURITY DEFINER`);
+                assert.ok(/'supabase_admin'/i.test(fnProteger), `${rotulo}: proteger_coluna_role_perfil() deve incluir supabase_admin`);
+                assert.ok(/REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.proteger_coluna_role_perfil\(\)\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i.test(sqlLimpo), `${rotulo}: proteger_coluna_role_perfil() deve revogar EXECUTE de PUBLIC, anon, authenticated`);
+
+                const fnHandleNewUser = extrairFuncaoSql(sqlLimpo, 'public.handle_new_user');
+                assert.ok(fnHandleNewUser.length > 0, `${rotulo}: bloco de public.handle_new_user() deve existir`);
+                assert.ok(/SECURITY\s+DEFINER\s+SET\s+search_path\s*=\s*''/i.test(fnHandleNewUser), `${rotulo}: handle_new_user() deve ter SET search_path = ''`);
+                assert.ok(/REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.handle_new_user\(\)\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i.test(sqlLimpo), `${rotulo}: handle_new_user() deve revogar EXECUTE de PUBLIC, anon, authenticated`);
+
+                // Policies de leitura pública separadas (anon nunca chama auth_is_curador) e perfis não-recursivo
+                const polPoisPublica = extrairPolicySql(sqlLimpo, 'Leitura pública de POIs publicados', 'public.pois');
+                assert.ok(polPoisPublica.length > 0, `${rotulo}: policy pública de pois deve existir`);
+                assert.ok(/FOR\s+SELECT\s+TO\s+anon\s*,\s*authenticated\s+USING\s*\(\s*publicado\s*=\s*true\s*\)/i.test(polPoisPublica), `${rotulo}: policy pública de pois deve ser separada`);
+
+                const polPerfisProprio = extrairPolicySql(sqlLimpo, 'Usuário gerencia o próprio perfil', 'public.perfis');
+                assert.ok(polPerfisProprio.length > 0, `${rotulo}: policy de perfis deve existir`);
+                assert.ok(/USING\s*\(\s*\(SELECT\s+auth\.uid\(\)\)\s*=\s*id\s*\)/i.test(polPerfisProprio), `${rotulo}: policy de perfis deve ser não-recursiva`);
+            });
+
+            // 5. migration_v3 autocontida para bancos v1 (REVOKE anon + ALTER VIEW security_invoker)
+            assert.ok(/REVOKE\s+ALL\s+ON\s+TABLE\s+public\.perfis\s*,\s*public\.passaporte_carimbos\s*,\s*public\.notas_campo\s+FROM\s+anon/i.test(migV3SqlLimpo), 'migration_v3 deve revogar tabelas privadas de anon para compatibilidade v1');
+            assert.ok(/ALTER\s+VIEW\s+public\.vw_metricas_por_poi\s+SET\s*\(\s*security_invoker\s*=\s*true\s*\)/i.test(migV3SqlLimpo), 'migration_v3 deve garantir security_invoker = true nas views');
+            assert.ok(/REVOKE\s+ALL\s+ON\s+public\.vw_metricas_por_poi\s+FROM\s+anon/i.test(migV3SqlLimpo), 'migration_v3 deve revogar views de anon');
+        });
+
+        await check('Storage e Docs Security Advisor: zero listagem de bucket no JS e guia dos 19 itens completo', () => {
+            const arquivosJs = [
+                ...fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => path.join('js', f)),
+                ...fs.readdirSync(path.join(ROOT, 'js/ui')).filter(f => f.endsWith('.js')).map(f => path.join('js/ui', f)),
+                ...fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => f.endsWith('.js')).map(f => path.join('scripts', f))
+            ];
+            arquivosJs.forEach(rel => {
+                const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+                assert.ok(!/\/storage\/v1\/object\/list\//i.test(src), `${rel} não pode chamar endpoint Storage list`);
+                assert.ok(!/\.storage\b[\s\S]{0,120}\.list\s*\(/i.test(src), `${rel} não pode chamar Storage .list()`);
+            });
+
+            const guia = fs.readFileSync(path.join(ROOT, 'docs/SUPABASE-SECURITY-ADVISOR-GUIDE.md'), 'utf8');
+            const secRev = fs.readFileSync(path.join(ROOT, 'SECURITY-REVIEW.md'), 'utf8');
+            const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+            const swVer = sw.match(/CACHE_NAME\s*=\s*'([^']+)'/)[1];
+
+            assert.ok(secRev.includes(swVer), `SECURITY-REVIEW.md deve mencionar versão atual ${swVer}`);
+            assert.ok(secRev.includes('SUPABASE-SECURITY-ADVISOR-GUIDE.md'), 'SECURITY-REVIEW.md deve referenciar guia do Advisor');
+            [
+                'spatial_ref_sys',
+                'postgis',
+                'handle_new_user',
+                'colaboracoes_cidada',
+                'telemetria_eventos',
+                'acervo-mca',
+                'auth_is_curador',
+                'proteger_coluna_role_perfil',
+                'st_estimatedextent(text, text)',
+                'st_estimatedextent(text, text, text)',
+                'st_estimatedextent(text, text, text, boolean)',
+                'auth_leaked_password_protection',
+                '42501'
+            ].forEach(termo => {
+                assert.ok(guia.includes(termo), `Guia do Security Advisor deve documentar ${termo}`);
+            });
+        });
+
+        await check('Cliente JS Security Hardening: sanitização de anexo_url, relato <= 5000, HTTP 4xx sem loop offline e telemetria válida', async () => {
+            context.localStorage.clear();
+            const api = obterSimboloVm(context, 'apiClient');
+            const notesMod = obterSimboloVm(context, 'NotesModule');
+
+            // 1. apiClient.enviarColaboracaoCidada: anexo_url inválido -> null, relato > 5000 -> sliced, sem status/notas_curador, poi_id <= 0 -> null
+            let corpoEnviado = null;
+            context.fetch = async (url, opts) => {
+                corpoEnviado = JSON.parse(opts.body);
+                return { ok: true, status: 201, json: async () => ({}) };
+            };
+
+            const resInvalido = await api.enviarColaboracaoCidada({
+                poi_id: 0,
+                nome_autor: 'Ana',
+                email_contato: 'a',
+                tipo_contribuicao: 'Outro',
+                relato: 'A'.repeat(5500),
+                anexo_url: 'javascript:alert(1)',
+                status: 'aprovado',
+                notas_curador: 'forjado'
+            });
+            assert.strictEqual(resInvalido.ok, true);
+            assert.strictEqual(corpoEnviado.poi_id, null, 'poi_id 0 deve ser normalizado para null');
+            assert.strictEqual(corpoEnviado.anexo_url, null, 'anexo_url javascript: deve virar null (nunca string vazia)');
+            assert.strictEqual(corpoEnviado.email_contato, null, 'email_contato < 3 chars deve ser normalizado para null');
+            assert.strictEqual(corpoEnviado.relato.length, 5000, 'relato deve ser limitado a 5000 caracteres');
+            assert.strictEqual(corpoEnviado.status, undefined, 'cliente não deve enviar status');
+            assert.strictEqual(corpoEnviado.notas_curador, undefined, 'cliente não deve enviar notas_curador');
+
+            // URL HTTPS em maiúsculas deve ser aceita e normalizada
+            await api.enviarColaboracaoCidada({
+                poi_id: 3,
+                nome_autor: 'Carlos',
+                tipo_contribuicao: 'Fotografia Histórica',
+                relato: 'Registro histórico válido da Torre Malakoff.',
+                anexo_url: 'HTTPS://example.org/foto.jpg'
+            });
+            assert.strictEqual(corpoEnviado.poi_id, 3);
+            assert.strictEqual(corpoEnviado.anexo_url, 'https://example.org/foto.jpg');
+
+            // 2. NotesModule: rejeita tags HTML vazias (<br><br>) sem chamar fetch nem enfileirar
+            let chamouFetch = false;
+            context.fetch = async () => { chamouFetch = true; return { ok: true, status: 201 }; };
+            context.document.getElementById('colaborar-nome').value = 'Ana';
+            context.document.getElementById('colaborar-email').value = '';
+            context.document.getElementById('colaborar-anexo').value = '';
+            context.document.getElementById('colaborar-tipo').value = 'Outro';
+            context.document.getElementById('colaborar-mensagem').value = '<br><br>';
+            const htmlOnlyOk = await notesMod.confirmarEnvioColaboracao();
+            assert.strictEqual(htmlOnlyOk, false);
+            assert.strictEqual(chamouFetch, false, 'HTML-only < 5 chars não deve disparar fetch');
+            assert.strictEqual(notesMod.obterFilaOffline().length, 0, 'HTML-only < 5 chars não deve ir para fila offline');
+
+            // 3. NotesModule: HTTP 400 NÃO deve enfileirar offline em loop infinito
+            context.fetch = async () => ({ ok: false, status: 400, json: async () => ({ message: 'RLS violation' }) });
+            context.document.getElementById('colaborar-mensagem').value = 'Relato válido mas rejeitado por validação HTTP 400.';
+            const http400Ok = await notesMod.confirmarEnvioColaboracao();
+            assert.strictEqual(http400Ok, false);
+            assert.strictEqual(notesMod.obterFilaOffline().length, 0, 'Erro HTTP 4xx não deve enfileirar na fila offline');
+
+            // 4. apiClient.enviarTelemetriaLote: filtra itens inválidos antes do fetch, preserva válidos e não trava fila em HTTP 4xx
+            let telemetriaPayload = null;
+            let chamadasFetchTel = 0;
+            context.fetch = async (url, opts) => {
+                chamadasFetchTel += 1;
+                telemetriaPayload = JSON.parse(opts.body);
+                return { ok: true, status: 201 };
+            };
+            const telOk = await api.enviarTelemetriaLote([
+                { tipo: 'poi_view', payload: { poiId: '0' }, perfilVisitante: 'anonimo' },
+                { tipo: 'search', payload: { termo: '   ' }, perfilVisitante: 'anonimo' },
+                { tipo: 'dwell_completed', payload: { poiId: '5', duracaoMs: -10 }, perfilVisitante: 'morador' },
+                { tipo: 'evento_desconhecido', payload: { poiId: '1' }, perfilVisitante: 'anonimo' },
+                { tipo: 'dwell_completed', payload: { poiId: '12', duracaoMs: 0 }, perfilVisitante: 'morador' },
+                { tipo: 'search', payload: { termo: '  frevo  ' }, perfilVisitante: 'turista_nacional' },
+                { tipo: 'colaboracao_cidada_enviada', payload: { poiId: '0' }, perfilVisitante: 'nao_definido' }
+            ]);
+            assert.strictEqual(telOk, true);
+            assert.strictEqual(chamadasFetchTel, 1);
+            assert.strictEqual(telemetriaPayload.length, 3, 'Itens inválidos devem ser filtrados antes do POST em lote');
+            assert.strictEqual(telemetriaPayload[0].tipo_evento, 'dwell_completed');
+            assert.strictEqual(telemetriaPayload[0].poi_id, 12);
+            assert.strictEqual(telemetriaPayload[0].duracao_ms, 0, 'duracaoMs 0 deve ser preservado');
+            assert.strictEqual(telemetriaPayload[1].tipo_evento, 'search');
+            assert.strictEqual(telemetriaPayload[1].termo_busca, 'frevo');
+            assert.strictEqual(telemetriaPayload[2].tipo_evento, 'colaboracao_cidada_enviada');
+            assert.strictEqual(telemetriaPayload[2].poi_id, null, 'poiId 0 em colaboracao_cidada_enviada deve virar null');
+
+            // Lote composto apenas por eventos inválidos não deve chamar fetch e deve retornar true
+            chamadasFetchTel = 0;
+            const telSoInvalidos = await api.enviarTelemetriaLote([
+                { tipo: 'poi_view', payload: { poiId: '0' }, perfilVisitante: 'anonimo' },
+                { tipo: 'search', payload: { termo: '' }, perfilVisitante: 'anonimo' }
+            ]);
+            assert.strictEqual(telSoInvalidos, true);
+            assert.strictEqual(chamadasFetchTel, 0, 'Lote 100% inválido não deve disparar fetch');
+
+            // HTTP 400 na telemetria não pode prender TelemetryEngine.descarregarFila() em loop infinito
+            const tel = obterSimboloVm(context, 'telemetry');
+            tel.definirOptOut(false);
+            tel.dados.eventosFila = [
+                { tipo: 'poi_view', payload: { poiId: '1' }, perfilVisitante: 'anonimo', timestamp: new Date().toISOString() }
+            ];
+            let chamadas400 = 0;
+            context.fetch = async () => {
+                chamadas400 += 1;
+                return { ok: false, status: 400 };
+            };
+            await tel.descarregarFila();
+            await tel.descarregarFila();
+            assert.strictEqual(chamadas400, 1, 'HTTP 400 deve descartar o lote em vez de repetir infinitamente');
+            assert.strictEqual(tel.dados.eventosFila.length, 0, 'Fila de telemetria deve ser esvaziada após rejeição 4xx');
+
+            // HTTP 500 deve manter fila para retentativa futura
+            tel.dados.eventosFila = [
+                { tipo: 'poi_view', payload: { poiId: '2' }, perfilVisitante: 'anonimo', timestamp: new Date().toISOString() }
+            ];
+            context.fetch = async () => ({ ok: false, status: 500 });
+            await tel.descarregarFila();
+            assert.strictEqual(tel.dados.eventosFila.length, 1, 'Erro 5xx deve preservar lote na fila para retentativa');
+            tel.dados.eventosFila = [];
+        });
+
     } finally {
         cleanup();
     }

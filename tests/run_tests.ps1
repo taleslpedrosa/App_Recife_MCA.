@@ -156,10 +156,26 @@ Assert-Test "PWA: Módulo api.js incluído no ASSETS_ESTRUTURAIS do Service Work
 
 $swCacheVer = if ($sw -match "CACHE_NAME\s*=\s*'(museu-recife-v\d+)'") { $matches[1] } else { "" }
 Assert-Test "PWA: Versão de cache atualizada no sw.js e sincronizada com fontes offline" (
-    ($swCacheVer -eq "museu-recife-v20") -and
+    ($swCacheVer -eq "museu-recife-v21") -and
     ((Get-Content "README.md" -Raw) -match [regex]::Escape($swCacheVer)) -and
     ((Get-Content "PRIVACY.md" -Raw) -match [regex]::Escape($swCacheVer)) -and
+    ((Get-Content "SECURITY-REVIEW.md" -Raw) -match [regex]::Escape($swCacheVer)) -and
     ($sw -match "vendor/fonts/fonts\.css")
+)
+
+$schemaSql = Get-Content "schema.sql" -Raw -Encoding UTF8
+$migV3Sql = Get-Content "scripts/migration_v3_security_advisor_fixes.sql" -Raw -Encoding UTF8
+$schemaSqlCode = ($schemaSql -replace '(?s)/\*.*?\*/', '') -replace '(?m)--.*$', ''
+$migV3SqlCode = ($migV3Sql -replace '(?s)/\*.*?\*/', '') -replace '(?m)--.*$', ''
+Assert-Test "Security Advisor SQL: schema.sql e migration_v3 sem WITH CHECK (true) e sem listagem pública do bucket" (
+    ($schemaSqlCode -notmatch "WITH\s+CHECK\s*\(\s*true\s*\)") -and
+    ($migV3SqlCode -notmatch "WITH\s+CHECK\s*\(\s*true\s*\)") -and
+    ($schemaSqlCode -notmatch 'CREATE\s+POLICY\s+"Leitura pública acervo-mca"') -and
+    ($migV3SqlCode -notmatch 'CREATE\s+POLICY\s+"Leitura pública acervo-mca"') -and
+    ($migV3SqlCode -match 'DROP\s+POLICY\s+IF\s+EXISTS\s+"Leitura pública acervo-mca"') -and
+    ($schemaSqlCode -match "WITH\s+SCHEMA\s+extensions") -and
+    (Test-Path "scripts/migration_v3_postgis_extensions_schema.sql") -and
+    (Test-Path "docs/SUPABASE-SECURITY-ADVISOR-GUIDE.md")
 )
 
 Assert-Test "Segurança: .gitignore protege .env e CSP não permite unsafe-inline em script-src" (

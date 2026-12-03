@@ -154,6 +154,8 @@ const NotesModule = {
             const res = await apiClient.enviarColaboracaoCidada(item);
             if (res.ok) {
                 enviados += 1;
+            } else if (!res.offline && typeof res.status === 'number' && res.status >= 400 && res.status < 500) {
+                console.warn('[MCA Notes] Item inválido descartado da fila offline:', res.status);
             } else {
                 pendentes.push(item);
             }
@@ -178,14 +180,21 @@ const NotesModule = {
         const inputRelato = document.getElementById('colaborar-mensagem') || document.getElementById('colaborar-relato');
         const btnEnviar = document.getElementById('btn-enviar-colaboracao');
 
-        const autor = (inputAutor?.value || '').trim() || 'Visitante';
-        const email = (inputEmail?.value || '').trim();
+        const limparTxt = (v) => (typeof sanitizarString === 'function' ? sanitizarString(v) : String(v || '').replace(/<[^>]*>/g, '').trim());
+        const autor = limparTxt(inputAutor?.value || '') || 'Visitante';
+        const email = limparTxt(inputEmail?.value || '');
         const anexoUrl = (inputAnexo?.value || '').trim();
-        const tipo = (selectTipo?.value || 'Outro').trim();
-        const relato = (inputRelato?.value || '').trim();
+        const tipo = limparTxt(selectTipo?.value || '') || 'Outro';
+        const relato = limparTxt(inputRelato?.value || '');
 
         if (!relato || relato.length < 5) {
-            this.exibirFeedbackColaboracao('Escreva um breve relato ou informação histórica antes de enviar.', 'erro');
+            this.exibirFeedbackColaboracao('Escreva um breve relato ou informação histórica (mínimo de 5 caracteres) antes de enviar.', 'erro');
+            if (inputRelato) inputRelato.focus();
+            return false;
+        }
+
+        if (relato.length > 5000) {
+            this.exibirFeedbackColaboracao('O relato excede o limite de 5000 caracteres. Reduza o texto antes de enviar.', 'erro');
             if (inputRelato) inputRelato.focus();
             return false;
         }
@@ -230,6 +239,14 @@ const NotesModule = {
                 telemetry.registrarEvento('colaboracao_cidada_enviada', { poiId: payload.poi_id, tipo });
             }
             return true;
+        }
+
+        if (!resultado.offline && typeof resultado.status === 'number' && resultado.status >= 400 && resultado.status < 500) {
+            this.exibirFeedbackColaboracao(
+                'Não foi possível validar os dados informados. Verifique o texto do relato (5 a 5000 caracteres) e os campos opcionais.',
+                'erro'
+            );
+            return false;
         }
 
         this.enfileirarOffline(payload);

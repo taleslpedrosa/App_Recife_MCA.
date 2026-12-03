@@ -1,4 +1,4 @@
-const CACHE_NAME = 'museu-recife-v20';
+const CACHE_NAME = 'museu-recife-v21';
 const TILE_CACHE_NAME = 'museu-recife-tiles-v1';
 const MAX_CACHED_TILES = 250;
 

@@ -222,29 +222,74 @@ class McaApiClient {
         if (!this.backendUrl || !Array.isArray(eventos) || eventos.length === 0) return false;
         if (typeof telemetry !== 'undefined' && telemetry.isOptOutAtivo && telemetry.isOptOutAtivo()) return false;
 
+        const tiposValidos = new Set(['poi_view', 'dwell_completed', 'audio_play', 'search', 'colaboracao_cidada_enviada']);
+        const perfisValidos = new Set(['morador', 'turista_nacional', 'turista_internacional', 'anonimo', 'nao_definido']);
+
+        const eventosValidos = eventos
+            .map(e => {
+                if (!e || typeof e !== 'object' || !tiposValidos.has(e.tipo)) return null;
+
+                const poiNum = e.payload?.poiId !== null && e.payload?.poiId !== undefined && e.payload?.poiId !== ''
+                    ? Number(e.payload.poiId)
+                    : null;
+                const poiIdValido = Number.isInteger(poiNum) && poiNum > 0 ? poiNum : null;
+
+                const duracaoNum = e.payload?.duracaoMs !== null && e.payload?.duracaoMs !== undefined && e.payload?.duracaoMs !== ''
+                    ? Math.round(Number(e.payload.duracaoMs))
+                    : null;
+                const duracaoValida = Number.isInteger(duracaoNum) && duracaoNum >= 0 && duracaoNum <= 10800000
+                    ? duracaoNum
+                    : null;
+
+                const termoBruto = typeof e.payload?.termo === 'string'
+                    ? e.payload.termo.trim().slice(0, 120).trim()
+                    : '';
+                const termoValido = termoBruto.length >= 1 ? termoBruto : null;
+
+                if ((e.tipo === 'poi_view' || e.tipo === 'audio_play') && poiIdValido === null) {
+                    return null;
+                }
+                if (e.tipo === 'dwell_completed' && (poiIdValido === null || duracaoValida === null)) {
+                    return null;
+                }
+                if (e.tipo === 'search' && termoValido === null) {
+                    return null;
+                }
+
+                return {
+                    tipo_evento: e.tipo,
+                    poi_id: poiIdValido,
+                    duracao_ms: duracaoValida,
+                    termo_busca: termoValido,
+                    perfil_visitante: perfisValidos.has(e.perfilVisitante) ? e.perfilVisitante : 'anonimo',
+                    criado_em: e.timestamp || new Date().toISOString()
+                };
+            })
+            .filter(Boolean);
+
+        if (eventosValidos.length === 0) {
+            return true;
+        }
+
         const endpoint = `${this.backendUrl}/rest/v1/telemetria_eventos`;
         const headers = this.obterHeadersAuth(false, {
             'Content-Type': 'application/json',
             'Prefer': 'return=minimal'
         });
 
-        const payload = JSON.stringify(eventos.map(e => ({
-            tipo_evento: e.tipo,
-            poi_id: e.payload?.poiId ? parseInt(e.payload.poiId, 10) : null,
-            duracao_ms: e.payload?.duracaoMs || null,
-            termo_busca: e.payload?.termo || null,
-            perfil_visitante: e.perfilVisitante || 'anonimo',
-            criado_em: e.timestamp || new Date().toISOString()
-        })));
-
         try {
             const res = await fetch(endpoint, {
                 method: 'POST',
                 headers,
-                body: payload,
+                body: JSON.stringify(eventosValidos),
                 keepalive: true
             });
-            return res.ok || res.status === 201;
+            if (res.ok || res.status === 201) return true;
+            if (res.status >= 400 && res.status < 500) {
+                console.warn(`[MCA API] Lote de telemetria rejeitado (HTTP ${res.status}); descartando lote para evitar loop.`);
+                return true;
+            }
+            return false;
         } catch (e) {
             return false;
         }
@@ -263,13 +308,23 @@ class McaApiClient {
             'Prefer': 'return=minimal'
         });
 
+        const poiNum = dados.poi_id !== null && dados.poi_id !== undefined && dados.poi_id !== ''
+            ? Number(dados.poi_id)
+            : null;
+        const poiIdValido = Number.isInteger(poiNum) && poiNum > 0 ? poiNum : null;
+        const anexoSanitizado = dados.anexo_url ? sanitizarUrlImagem(dados.anexo_url) : '';
+        const anexoNormalizado = /^https?:\/\//i.test(anexoSanitizado)
+            ? anexoSanitizado.replace(/^https?:\/\//i, m => m.toLowerCase()).slice(0, 500)
+            : '';
+        const emailLimpo = dados.email_contato ? sanitizarString(dados.email_contato).slice(0, 200) : '';
+
         const payload = {
-            poi_id: dados.poi_id ? parseInt(dados.poi_id, 10) : null,
+            poi_id: poiIdValido,
             nome_autor: sanitizarString(dados.nome_autor || 'Anônimo').slice(0, 150) || 'Anônimo',
-            email_contato: dados.email_contato ? sanitizarString(dados.email_contato).slice(0, 200) : null,
-            tipo_contribuicao: sanitizarString(dados.tipo_contribuicao || 'Outro').slice(0, 60),
-            relato: sanitizarString(dados.relato || ''),
-            anexo_url: dados.anexo_url ? sanitizarUrlImagem(dados.anexo_url) : null
+            email_contato: emailLimpo && emailLimpo.length >= 3 ? emailLimpo : null,
+            tipo_contribuicao: sanitizarString(dados.tipo_contribuicao || 'Outro').slice(0, 60) || 'Outro',
+            relato: sanitizarString(dados.relato || '').slice(0, 5000),
+            anexo_url: anexoNormalizado && anexoNormalizado.length >= 8 ? anexoNormalizado : null
         };
 
         try {

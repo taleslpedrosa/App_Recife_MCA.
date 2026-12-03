@@ -4,16 +4,18 @@
 -- Compatível com: Supabase Cloud, Docker Self-Hosted ou PostgreSQL Standalone
 -- ============================================================================
 
--- 1. EXTENSÕES OBRIGATÓRIAS
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- 1. EXTENSÕES OBRIGATÓRIAS (FORA DO SCHEMA PUBLIC PARA ISOLAMENTO DE SEGURANÇA)
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+GRANT USAGE ON SCHEMA extensions TO postgres, anon, authenticated, service_role;
 
 -- ============================================================================
 -- 2. TABELAS DO ACERVO CARTOGRÁFICO & PATRIMONIAL
 -- ============================================================================
 
 -- Tabela Principal de Pontos de Interesse (POIs)
-CREATE TABLE IF NOT EXISTS pois (
+CREATE TABLE IF NOT EXISTS public.pois (
     id SERIAL PRIMARY KEY,
     slug VARCHAR(150) UNIQUE NOT NULL,
     titulo_pt VARCHAR(255) NOT NULL,
@@ -21,9 +23,9 @@ CREATE TABLE IF NOT EXISTS pois (
     titulo_es VARCHAR(255),
     tipo VARCHAR(60),                    -- Ex: 'Monumento', 'Igreja', 'Praça', 'Ponte', 'Edificação'
     categoria VARCHAR(60),               -- Ex: 'Espaço Público', 'Centro Cultural', 'Recife Sagrado', 'Circuito da Poesia'
-    localizacao GEOGRAPHY(POINT, 4326) NOT NULL, -- Coordenada WGS84 para cálculos espaciais precisos
-    lat DOUBLE PRECISION GENERATED ALWAYS AS (ST_Y(localizacao::geometry)) STORED,
-    lng DOUBLE PRECISION GENERATED ALWAYS AS (ST_X(localizacao::geometry)) STORED,
+    localizacao extensions.geography(POINT, 4326) NOT NULL, -- Coordenada WGS84 para cálculos espaciais precisos
+    lat DOUBLE PRECISION GENERATED ALWAYS AS (extensions.st_y(localizacao::extensions.geometry)) STORED,
+    lng DOUBLE PRECISION GENERATED ALWAYS AS (extensions.st_x(localizacao::extensions.geometry)) STORED,
     descricao_pt TEXT NOT NULL,
     descricao_en TEXT,
     descricao_es TEXT,
@@ -173,121 +175,231 @@ ALTER TABLE notas_campo ENABLE ROW LEVEL SECURITY;
 ALTER TABLE telemetria_eventos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE colaboracoes_cidada ENABLE ROW LEVEL SECURITY;
 
--- Função auxiliar segura: checa perfis.role ou app_metadata.role no JWT
+-- Função auxiliar segura (SECURITY INVOKER): checa perfis.role (sem recursão) ou app_metadata.role no JWT
 CREATE OR REPLACE FUNCTION public.auth_is_curador()
 RETURNS BOOLEAN AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM public.perfis
-        WHERE id = auth.uid() AND role = 'curador'
-    ) OR (coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') = 'curador');
+        WHERE id = (SELECT auth.uid()) AND role = 'curador'
+    ) OR (coalesce((SELECT auth.jwt()) -> 'app_metadata' ->> 'role', '') = 'curador');
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY INVOKER STABLE SET search_path = '';
 
--- Impede auto-promoção para 'curador' via PATCH/INSERT direto do navegador
+REVOKE ALL ON FUNCTION public.auth_is_curador() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.auth_is_curador() TO authenticated;
+
+-- Impede auto-promoção para 'curador' via PATCH/INSERT direto do navegador (SECURITY INVOKER para avaliar current_user real)
 CREATE OR REPLACE FUNCTION public.proteger_coluna_role_perfil()
 RETURNS TRIGGER AS $$
 BEGIN
+    IF current_user IN ('postgres', 'service_role', 'supabase_admin') THEN
+        RETURN NEW;
+    END IF;
+
     IF TG_OP = 'INSERT' THEN
-        IF NEW.role IS DISTINCT FROM 'visitante' AND NOT public.auth_is_curador() AND current_user NOT IN ('postgres', 'service_role') THEN
+        IF NEW.role IS DISTINCT FROM 'visitante' AND NOT public.auth_is_curador() THEN
             NEW.role := 'visitante';
         END IF;
         RETURN NEW;
     END IF;
 
     IF TG_OP = 'UPDATE' THEN
-        IF NEW.role IS DISTINCT FROM OLD.role AND NOT public.auth_is_curador() AND current_user NOT IN ('postgres', 'service_role') THEN
+        IF NEW.role IS DISTINCT FROM OLD.role AND NOT public.auth_is_curador() THEN
             RAISE EXCEPTION 'Alteração do papel de usuário não permitida';
         END IF;
         RETURN NEW;
     END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY INVOKER SET search_path = '';
+
+REVOKE ALL ON FUNCTION public.proteger_coluna_role_perfil() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS trg_proteger_role_perfil ON public.perfis;
 CREATE TRIGGER trg_proteger_role_perfil
     BEFORE INSERT OR UPDATE ON public.perfis
     FOR EACH ROW EXECUTE FUNCTION public.proteger_coluna_role_perfil();
 
--- POIs: Leitura pública para itens publicados; Escrita restrita a curadores
-DROP POLICY IF EXISTS "Leitura pública de POIs publicados" ON pois;
-CREATE POLICY "Leitura pública de POIs publicados" ON pois
-    FOR SELECT USING (publicado = true OR auth_is_curador());
+-- POIs: Leitura pública para itens publicados (anon não executa auth_is_curador); Leitura integral e escrita para curadores
+DROP POLICY IF EXISTS "Leitura pública de POIs publicados" ON public.pois;
+CREATE POLICY "Leitura pública de POIs publicados" ON public.pois
+    FOR SELECT TO anon, authenticated
+    USING (publicado = true);
 
-DROP POLICY IF EXISTS "Escrita de POIs restrita a curadores" ON pois;
-CREATE POLICY "Escrita de POIs restrita a curadores" ON pois
-    FOR ALL USING (auth_is_curador()) WITH CHECK (auth_is_curador());
+DROP POLICY IF EXISTS "Leitura de todos os POIs por curadores" ON public.pois;
+CREATE POLICY "Leitura de todos os POIs por curadores" ON public.pois
+    FOR SELECT TO authenticated
+    USING (public.auth_is_curador());
 
--- Imagens: Leitura pública; Escrita restrita a curadores
-DROP POLICY IF EXISTS "Leitura pública de imagens" ON poi_imagens;
-CREATE POLICY "Leitura pública de imagens" ON poi_imagens
-    FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Escrita de POIs restrita a curadores" ON public.pois;
+CREATE POLICY "Escrita de POIs restrita a curadores" ON public.pois
+    FOR INSERT TO authenticated
+    WITH CHECK (public.auth_is_curador());
 
-DROP POLICY IF EXISTS "Escrita de imagens restrita a curadores" ON poi_imagens;
-CREATE POLICY "Escrita de imagens restrita a curadores" ON poi_imagens
-    FOR ALL USING (auth_is_curador()) WITH CHECK (auth_is_curador());
+DROP POLICY IF EXISTS "Atualização de POIs restrita a curadores" ON public.pois;
+CREATE POLICY "Atualização de POIs restrita a curadores" ON public.pois
+    FOR UPDATE TO authenticated
+    USING (public.auth_is_curador())
+    WITH CHECK (public.auth_is_curador());
 
--- Roteiros: Leitura pública; Escrita restrita a curadores
-DROP POLICY IF EXISTS "Leitura pública de roteiros" ON roteiros;
-CREATE POLICY "Leitura pública de roteiros" ON roteiros
-    FOR SELECT USING (publicado = true OR auth_is_curador());
+DROP POLICY IF EXISTS "Exclusão de POIs restrita a curadores" ON public.pois;
+CREATE POLICY "Exclusão de POIs restrita a curadores" ON public.pois
+    FOR DELETE TO authenticated
+    USING (public.auth_is_curador());
 
-DROP POLICY IF EXISTS "Escrita de roteiros restrita a curadores" ON roteiros;
-CREATE POLICY "Escrita de roteiros restrita a curadores" ON roteiros
-    FOR ALL USING (auth_is_curador()) WITH CHECK (auth_is_curador());
+-- Imagens: Leitura pública para POIs publicados; Leitura integral e escrita para curadores
+DROP POLICY IF EXISTS "Leitura pública de imagens" ON public.poi_imagens;
+CREATE POLICY "Leitura pública de imagens" ON public.poi_imagens
+    FOR SELECT TO anon, authenticated
+    USING (EXISTS (SELECT 1 FROM public.pois p WHERE p.id = poi_imagens.poi_id AND p.publicado = true));
 
-DROP POLICY IF EXISTS "Leitura pública de roteiro_pois" ON roteiro_pois;
-CREATE POLICY "Leitura pública de roteiro_pois" ON roteiro_pois
-    FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Leitura de todas as imagens por curadores" ON public.poi_imagens;
+CREATE POLICY "Leitura de todas as imagens por curadores" ON public.poi_imagens
+    FOR SELECT TO authenticated
+    USING (public.auth_is_curador());
 
-DROP POLICY IF EXISTS "Escrita de roteiro_pois restrita a curadores" ON roteiro_pois;
-CREATE POLICY "Escrita de roteiro_pois restrita a curadores" ON roteiro_pois
-    FOR ALL USING (auth_is_curador()) WITH CHECK (auth_is_curador());
+DROP POLICY IF EXISTS "Escrita de imagens restrita a curadores" ON public.poi_imagens;
+CREATE POLICY "Escrita de imagens restrita a curadores" ON public.poi_imagens
+    FOR INSERT TO authenticated
+    WITH CHECK (public.auth_is_curador());
 
--- Perfis: Usuário autenticado lê e edita apenas o próprio perfil (com trava de role)
-DROP POLICY IF EXISTS "Usuário gerencia o próprio perfil" ON perfis;
-CREATE POLICY "Usuário gerencia o próprio perfil" ON perfis
+DROP POLICY IF EXISTS "Atualização de imagens restrita a curadores" ON public.poi_imagens;
+CREATE POLICY "Atualização de imagens restrita a curadores" ON public.poi_imagens
+    FOR UPDATE TO authenticated
+    USING (public.auth_is_curador())
+    WITH CHECK (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Exclusão de imagens restrita a curadores" ON public.poi_imagens;
+CREATE POLICY "Exclusão de imagens restrita a curadores" ON public.poi_imagens
+    FOR DELETE TO authenticated
+    USING (public.auth_is_curador());
+
+-- Roteiros: Leitura pública para publicados; Leitura integral e escrita para curadores
+DROP POLICY IF EXISTS "Leitura pública de roteiros" ON public.roteiros;
+CREATE POLICY "Leitura pública de roteiros" ON public.roteiros
+    FOR SELECT TO anon, authenticated
+    USING (publicado = true);
+
+DROP POLICY IF EXISTS "Leitura de todos os roteiros por curadores" ON public.roteiros;
+CREATE POLICY "Leitura de todos os roteiros por curadores" ON public.roteiros
+    FOR SELECT TO authenticated
+    USING (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Escrita de roteiros restrita a curadores" ON public.roteiros;
+CREATE POLICY "Escrita de roteiros restrita a curadores" ON public.roteiros
+    FOR INSERT TO authenticated
+    WITH CHECK (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Atualização de roteiros restrita a curadores" ON public.roteiros;
+CREATE POLICY "Atualização de roteiros restrita a curadores" ON public.roteiros
+    FOR UPDATE TO authenticated
+    USING (public.auth_is_curador())
+    WITH CHECK (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Exclusão de roteiros restrita a curadores" ON public.roteiros;
+CREATE POLICY "Exclusão de roteiros restrita a curadores" ON public.roteiros
+    FOR DELETE TO authenticated
+    USING (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Leitura pública de roteiro_pois" ON public.roteiro_pois;
+CREATE POLICY "Leitura pública de roteiro_pois" ON public.roteiro_pois
+    FOR SELECT TO anon, authenticated
+    USING (EXISTS (SELECT 1 FROM public.roteiros r WHERE r.id = roteiro_pois.roteiro_id AND r.publicado = true));
+
+DROP POLICY IF EXISTS "Leitura de todos os roteiro_pois por curadores" ON public.roteiro_pois;
+CREATE POLICY "Leitura de todos os roteiro_pois por curadores" ON public.roteiro_pois
+    FOR SELECT TO authenticated
+    USING (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Escrita de roteiro_pois restrita a curadores" ON public.roteiro_pois;
+CREATE POLICY "Escrita de roteiro_pois restrita a curadores" ON public.roteiro_pois
+    FOR INSERT TO authenticated
+    WITH CHECK (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Atualização de roteiro_pois restrita a curadores" ON public.roteiro_pois;
+CREATE POLICY "Atualização de roteiro_pois restrita a curadores" ON public.roteiro_pois
+    FOR UPDATE TO authenticated
+    USING (public.auth_is_curador())
+    WITH CHECK (public.auth_is_curador());
+
+DROP POLICY IF EXISTS "Exclusão de roteiro_pois restrita a curadores" ON public.roteiro_pois;
+CREATE POLICY "Exclusão de roteiro_pois restrita a curadores" ON public.roteiro_pois
+    FOR DELETE TO authenticated
+    USING (public.auth_is_curador());
+
+-- Perfis: Políticas não-recursivas (própria linha via auth.uid() ou curador via JWT app_metadata)
+DROP POLICY IF EXISTS "Usuário gerencia o próprio perfil" ON public.perfis;
+CREATE POLICY "Usuário gerencia o próprio perfil" ON public.perfis
     FOR ALL TO authenticated
-    USING (auth.uid() = id OR auth_is_curador())
-    WITH CHECK (auth.uid() = id OR auth_is_curador());
+    USING ((SELECT auth.uid()) = id)
+    WITH CHECK ((SELECT auth.uid()) = id);
+
+DROP POLICY IF EXISTS "Curadores gerenciam perfis via JWT" ON public.perfis;
+CREATE POLICY "Curadores gerenciam perfis via JWT" ON public.perfis
+    FOR ALL TO authenticated
+    USING (coalesce((SELECT auth.jwt()) -> 'app_metadata' ->> 'role', '') = 'curador')
+    WITH CHECK (coalesce((SELECT auth.jwt()) -> 'app_metadata' ->> 'role', '') = 'curador');
 
 -- Passaporte & Notas: Acesso restrito ao próprio visitante autenticado
-DROP POLICY IF EXISTS "Usuário gerencia os próprios carimbos" ON passaporte_carimbos;
-CREATE POLICY "Usuário gerencia os próprios carimbos" ON passaporte_carimbos
+DROP POLICY IF EXISTS "Usuário gerencia os próprios carimbos" ON public.passaporte_carimbos;
+CREATE POLICY "Usuário gerencia os próprios carimbos" ON public.passaporte_carimbos
     FOR ALL TO authenticated
-    USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    USING ((SELECT auth.uid()) = user_id) WITH CHECK ((SELECT auth.uid()) = user_id);
 
-DROP POLICY IF EXISTS "Usuário gerencia as próprias notas" ON notas_campo;
-CREATE POLICY "Usuário gerencia as próprias notas" ON notas_campo
+DROP POLICY IF EXISTS "Usuário gerencia as próprias notas" ON public.notas_campo;
+CREATE POLICY "Usuário gerencia as próprias notas" ON public.notas_campo
     FOR ALL TO authenticated
-    USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    USING ((SELECT auth.uid()) = user_id) WITH CHECK ((SELECT auth.uid()) = user_id);
 
--- Telemetria: Inserção pública anônima; Leitura restrita a curadores
-DROP POLICY IF EXISTS "Inserção pública anônima de telemetria" ON telemetria_eventos;
-CREATE POLICY "Inserção pública anônima de telemetria" ON telemetria_eventos
-    FOR INSERT TO anon, authenticated WITH CHECK (true);
+-- Telemetria: Inserção pública anônima com validação estrita de invariantes; Leitura restrita a curadores
+DROP POLICY IF EXISTS "Inserção pública anônima de telemetria" ON public.telemetria_eventos;
+CREATE POLICY "Inserção pública anônima de telemetria" ON public.telemetria_eventos
+    FOR INSERT TO anon, authenticated
+    WITH CHECK (
+        tipo_evento IN ('poi_view', 'dwell_completed', 'audio_play', 'search', 'colaboracao_cidada_enviada')
+        AND perfil_visitante IN ('morador', 'turista_nacional', 'turista_internacional', 'anonimo', 'nao_definido')
+        AND (poi_id IS NULL OR poi_id > 0)
+        AND (duracao_ms IS NULL OR (duracao_ms >= 0 AND duracao_ms <= 10800000))
+        AND (termo_busca IS NULL OR char_length(btrim(termo_busca)) BETWEEN 1 AND 120)
+        AND (
+            (tipo_evento = 'search' AND termo_busca IS NOT NULL AND char_length(btrim(termo_busca)) BETWEEN 1 AND 120)
+            OR (tipo_evento IN ('poi_view', 'audio_play') AND poi_id IS NOT NULL AND poi_id > 0)
+            OR (tipo_evento = 'dwell_completed' AND poi_id IS NOT NULL AND poi_id > 0 AND duracao_ms IS NOT NULL AND duracao_ms BETWEEN 0 AND 10800000)
+            OR (tipo_evento = 'colaboracao_cidada_enviada')
+        )
+    );
 
-DROP POLICY IF EXISTS "Leitura de telemetria restrita a curadores" ON telemetria_eventos;
-CREATE POLICY "Leitura de telemetria restrita a curadores" ON telemetria_eventos
-    FOR SELECT TO authenticated USING (auth_is_curador());
+DROP POLICY IF EXISTS "Leitura de telemetria restrita a curadores" ON public.telemetria_eventos;
+CREATE POLICY "Leitura de telemetria restrita a curadores" ON public.telemetria_eventos
+    FOR SELECT TO authenticated USING (public.auth_is_curador());
 
--- Colaborações Cidadãs: Inserção aberta para qualquer visitante; Moderação exclusiva da curadoria
-DROP POLICY IF EXISTS "Envio público de colaborações" ON colaboracoes_cidada;
-CREATE POLICY "Envio público de colaborações" ON colaboracoes_cidada
-    FOR INSERT TO anon, authenticated WITH CHECK (true);
+-- Colaborações Cidadãs: Inserção pública restrita ao estado inicial pendente e campos validados; Moderação exclusiva da curadoria
+DROP POLICY IF EXISTS "Envio público de colaborações" ON public.colaboracoes_cidada;
+CREATE POLICY "Envio público de colaborações" ON public.colaboracoes_cidada
+    FOR INSERT TO anon, authenticated
+    WITH CHECK (
+        status = 'pendente'
+        AND notas_curador IS NULL
+        AND (poi_id IS NULL OR poi_id > 0)
+        AND char_length(btrim(nome_autor)) BETWEEN 1 AND 150
+        AND char_length(btrim(tipo_contribuicao)) BETWEEN 1 AND 60
+        AND char_length(btrim(relato)) BETWEEN 5 AND 5000
+        AND (email_contato IS NULL OR char_length(btrim(email_contato)) BETWEEN 3 AND 200)
+        AND (anexo_url IS NULL OR (char_length(btrim(anexo_url)) BETWEEN 8 AND 500 AND anexo_url ~ '^https?://'))
+    );
 
-DROP POLICY IF EXISTS "Moderação restrita à curadoria" ON colaboracoes_cidada;
-CREATE POLICY "Moderação restrita à curadoria" ON colaboracoes_cidada
-    FOR SELECT TO authenticated USING (auth_is_curador());
+DROP POLICY IF EXISTS "Moderação restrita à curadoria" ON public.colaboracoes_cidada;
+CREATE POLICY "Moderação restrita à curadoria" ON public.colaboracoes_cidada
+    FOR SELECT TO authenticated USING (public.auth_is_curador());
 
-DROP POLICY IF EXISTS "Atualização de status restrita à curadoria" ON colaboracoes_cidada;
-CREATE POLICY "Atualização de status restrita à curadoria" ON colaboracoes_cidada
-    FOR UPDATE TO authenticated USING (auth_is_curador()) WITH CHECK (auth_is_curador());
+DROP POLICY IF EXISTS "Atualização de status restrita à curadoria" ON public.colaboracoes_cidada;
+CREATE POLICY "Atualização de status restrita à curadoria" ON public.colaboracoes_cidada
+    FOR UPDATE TO authenticated USING (public.auth_is_curador()) WITH CHECK (public.auth_is_curador());
 
-DROP POLICY IF EXISTS "Exclusão de colaborações restrita à curadoria" ON colaboracoes_cidada;
-CREATE POLICY "Exclusão de colaborações restrita à curadoria" ON colaboracoes_cidada
-    FOR DELETE TO authenticated USING (auth_is_curador());
+DROP POLICY IF EXISTS "Exclusão de colaborações restrita à curadoria" ON public.colaboracoes_cidada;
+CREATE POLICY "Exclusão de colaborações restrita à curadoria" ON public.colaboracoes_cidada
+    FOR DELETE TO authenticated USING (public.auth_is_curador());
 
 -- ============================================================================
 -- 7. VIEWS DE INTELIGÊNCIA CULTURAL (PROTEGIDAS POR SECURITY INVOKER)
@@ -350,11 +462,13 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
     INSERT INTO public.perfis (id, email, role)
-    VALUES (new.id, new.email, 'visitante')
+    VALUES (NEW.id, NEW.email, 'visitante')
     ON CONFLICT (id) DO NOTHING;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -402,9 +516,8 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('acervo-mca', 'acervo-mca', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
 
+-- Bucket público serve URLs diretas (/storage/v1/object/public/acervo-mca/...) sem policy SELECT (evita listagem anônima via public_bucket_allows_listing)
 DROP POLICY IF EXISTS "Leitura pública acervo-mca" ON storage.objects;
-CREATE POLICY "Leitura pública acervo-mca" ON storage.objects
-    FOR SELECT USING (bucket_id = 'acervo-mca');
 
 DROP POLICY IF EXISTS "Upload e gestão acervo-mca apenas curadores" ON storage.objects;
 CREATE POLICY "Upload e gestão acervo-mca apenas curadores" ON storage.objects

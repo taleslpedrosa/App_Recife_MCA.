@@ -2,7 +2,7 @@
 
 Aplicação web progressiva (PWA) de cartografia histórica do Recife que cataloga 51 pontos de interesse, monumentos e espaços de memória urbana em formato offline-first, com roteiros culturais temáticos, passaporte de visitas, audiodescrição e painel de curadoria.
 
-**Versão de cache PWA atual:** `museu-recife-v20`  
+**Versão de cache PWA atual:** `museu-recife-v21`  
 **Privacidade e proteção de dados (LGPD):** consulte [PRIVACY.md](PRIVACY.md)
 
 ## Funcionalidades principais
@@ -25,7 +25,8 @@ Aplicação web progressiva (PWA) de cartografia histórica do Recife que catalo
 - `js/dados.js`: catálogo base em JavaScript gerado automaticamente a partir de `dados_recife_google_sheets.csv`.
 - `js/store.js`, `js/api.js`, `js/sync.js`, `js/telemetry.js`: estado reativo, cliente REST Supabase, autenticação opcional, perfil automático e fila anônima de telemetria.
 - `js/map.js`, `js/routes.js`, `js/ui.js`, `js/ui/*.js`: mapa, roteamento OSRM, carrossel, passaporte, audiodescrição, notas/colaboração, modais e Mini-CMS de curadoria.
-- `schema.sql` e `scripts/migration_v2_security_storage_cms.sql`: esquema PostgreSQL/PostGIS, triggers de segurança RLS, views com `security_invoker`, bucket `acervo-mca` e políticas de armazenamento.
+- `schema.sql`, `scripts/migration_v2_security_storage_cms.sql`, `scripts/migration_v3_security_advisor_fixes.sql` e `scripts/migration_v3_postgis_extensions_schema.sql`: esquema PostgreSQL/PostGIS (`extensions` schema), triggers/funções endurecidas com `SET search_path = ''`, políticas RLS não-recursivas e sem `WITH CHECK (true)`, views com `security_invoker`, bucket `acervo-mca` sem listagem pública e scripts de remediação incremental.
+- `SECURITY-REVIEW.md` e `docs/SUPABASE-SECURITY-ADVISOR-GUIDE.md`: revisão de segurança da aplicação e guia completo dos 19 itens do Supabase Security Advisor (ações no SQL Editor, Auth e limitações de objetos gerenciados por extensão).
 - `scripts/sync_catalog.js` e `scripts/upload_media_to_storage.js`: sincronização CSV -> `js/dados.js` + `scripts/seed_data.sql` e migração em lote de fotos para o Supabase Storage.
 - `tests/`: suíte automatizada executada via Node (`tests/run_all.js`) e verificação de governança em `tests/run_tests.ps1`.
 
@@ -58,7 +59,7 @@ Aplicação web progressiva (PWA) de cartografia histórica do Recife que catalo
   O comando valida os registros de `dados_recife_google_sheets.csv` e regenera `js/dados.js` e `scripts/seed_data.sql`.
 
 - **Aplicar segurança e migrações no Supabase:**  
-  Execute `scripts/migration_v2_security_storage_cms.sql` seguido por `scripts/seed_data.sql` no SQL Editor do projeto Supabase para aplicar o endurecimento de RLS, views com `security_invoker`, coluna `perfil_inferido` e políticas do bucket `acervo-mca`.
+  Em bancos novos, execute `schema.sql` seguido por `scripts/seed_data.sql`. Em bancos já inicializados (v1/v2), execute `scripts/migration_v3_security_advisor_fixes.sql` no SQL Editor (não-destrutivo) e consulte [docs/SUPABASE-SECURITY-ADVISOR-GUIDE.md](docs/SUPABASE-SECURITY-ADVISOR-GUIDE.md) para a relocação opcional do PostGIS (`scripts/migration_v3_postgis_extensions_schema.sql`) e ativação manual de proteção contra senhas vazadas no painel Auth.
 
 - **Migrar imagens do acervo para o bucket `acervo-mca`:**  
   Adicione `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` ao seu arquivo `.env` local (nunca versionado) e execute:

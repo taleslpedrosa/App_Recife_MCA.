@@ -4,6 +4,7 @@
 -- ============================================================================
 
 BEGIN;
+SET LOCAL search_path = public, extensions;
 
 -- 1. CARGA DE PONTOS DE INTERESSE (POIs)
 INSERT INTO pois (id, slug, titulo_pt, tipo, categoria, localizacao, descricao_pt, observacao, tags, publicado)

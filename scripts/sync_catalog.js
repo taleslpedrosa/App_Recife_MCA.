@@ -180,6 +180,7 @@ function gerarSeedSql(poisProcessados) {
 -- ============================================================================
 
 BEGIN;
+SET LOCAL search_path = public, extensions;
 
 -- 1. CARGA DE PONTOS DE INTERESSE (POIs)
 `;
